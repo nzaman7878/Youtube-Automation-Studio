@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { TopNav } from '../layout/TopNav';
 
 export interface DocsLayoutProps {
-  sidebar?: React.ReactNode;
+  sidebar?: React.ReactNode | ((closeMobileMenu: () => void) => React.ReactNode);
   toc?: React.ReactNode;
   breadcrumbs?: React.ReactNode;
   footerNav?: React.ReactNode;
@@ -19,6 +19,9 @@ export const DocsLayout: React.FC<DocsLayoutProps> = ({
   children,
 }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const closeMobileMenu = () => setIsMobileMenuOpen(false);
+
+  const renderedSidebar = typeof sidebar === 'function' ? sidebar(closeMobileMenu) : sidebar;
 
   return (
     <div className="min-h-screen bg-studio-base text-studio-text-primary flex flex-col">
@@ -34,7 +37,7 @@ export const DocsLayout: React.FC<DocsLayoutProps> = ({
         {isMobileMenuOpen && (
           <div
             className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
-            onClick={() => setIsMobileMenuOpen(false)}
+            onClick={closeMobileMenu}
             aria-hidden="true"
           />
         )}
@@ -48,7 +51,7 @@ export const DocsLayout: React.FC<DocsLayoutProps> = ({
               : 'hidden lg:block lg:w-[260px] lg:shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:py-8 lg:pr-6 lg:border-r lg:border-studio-border-subtle'
           } overflow-y-auto transition-transform duration-200`}
         >
-          {sidebar ?? (
+          {renderedSidebar ?? (
             <div className="space-y-6 text-sm">
               <div>
                 <p className="text-xs font-mono uppercase tracking-wider text-studio-text-muted mb-2">

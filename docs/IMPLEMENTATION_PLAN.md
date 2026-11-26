@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 12 / 110 (10.9%)
-- **Current Active Phase:** Phase 12 complete. Ready for Phase 13.
+- **Completed:** 13 / 110 (11.8%)
+- **Current Active Phase:** Phase 13 complete. Ready for Phase 14.
 
 ---
 
@@ -31,7 +31,7 @@
 ### B. Docs Site (11–16)
 - [x] ✅ **Phase 11:** Docs page shell + layout
 - [x] ✅ **Phase 12:** Markdown renderer, code highlight, mermaid
-- [ ] ⬜ **Phase 13:** Sidebar navigation + routes for all 15 files
+- [x] ✅ **Phase 13:** Sidebar navigation + routes for all 15 files
 - [ ] ⬜ **Phase 14:** Search, TOC, prev/next, breadcrumbs
 - [ ] ⬜ **Phase 15:** Seed all 15 docs with real initial content
 - [ ] ⬜ **Phase 16:** Docs nav/link integrity tests

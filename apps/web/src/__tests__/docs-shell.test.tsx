@@ -48,7 +48,9 @@ describe('Phase 11: Docs Page Shell & Layout', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('architecture')).toBeInTheDocument();
+    const breadcrumb = screen.getByLabelText('Breadcrumb');
+    expect(breadcrumb).toHaveTextContent('Architecture');
+    expect(breadcrumb).toHaveTextContent('System Architecture');
     expect(
       screen.getByRole('heading', {
         level: 1,

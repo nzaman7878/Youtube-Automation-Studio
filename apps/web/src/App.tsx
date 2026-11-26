@@ -8,7 +8,7 @@ export const AppRoutes: React.FC = () => {
     <Routes>
       <Route path="/" element={<StudioHomePage />} />
       <Route path="/docs" element={<DocsPage />} />
-      <Route path="/docs/*" element={<DocsPage />} />
+      <Route path="/docs/:slug" element={<DocsPage />} />
     </Routes>
   );
 };

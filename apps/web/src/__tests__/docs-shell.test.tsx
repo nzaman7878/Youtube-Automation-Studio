@@ -30,7 +30,12 @@ describe('Phase 11: Docs Page Shell & Layout', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('YT Automation Studio Documentation')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: /Product Requirements Document \(PRD\) — YT Automation Studio/i,
+      }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('Documentation Navigation')).toBeInTheDocument();
     expect(screen.getByLabelText('On This Page')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /search documentation/i })).toBeInTheDocument();
@@ -44,6 +49,12 @@ describe('Phase 11: Docs Page Shell & Layout', () => {
     );
 
     expect(screen.getByText('architecture')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: /System Architecture Specification/i,
+      }),
+    ).toBeInTheDocument();
   });
 
   it('toggles between dark and light theme modes', async () => {

@@ -127,3 +127,78 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--border-highlight);
 }
+
+/* ==========================================================================
+ * Syntax Highlighting (Studio Obsidian / Daylight Token Mapping)
+ * ========================================================================== */
+.hljs {
+  color: var(--text-primary);
+  background: transparent;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-subst {
+  color: #ff4552;
+  font-weight: 600;
+}
+
+.hljs-string,
+.hljs-doctag,
+.hljs-regexp {
+  color: #00e599;
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-selector-id,
+.hljs-function {
+  color: #00f2fe;
+  font-weight: 600;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag .hljs-attr {
+  color: #ffb800;
+}
+
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-built_in {
+  color: #a855f7;
+}
+
+.light .hljs-keyword,
+.light .hljs-selector-tag {
+  color: #e50914;
+}
+
+.light .hljs-string {
+  color: #059669;
+}
+
+.light .hljs-title,
+.light .hljs-section,
+.light .hljs-function {
+  color: #0284c7;
+}
+
+.light .hljs-number,
+.light .hljs-literal,
+.light .hljs-variable {
+  color: #d97706;
+}
+
+.light .hljs-type,
+.light .hljs-built_in {
+  color: #7c3aed;
+}

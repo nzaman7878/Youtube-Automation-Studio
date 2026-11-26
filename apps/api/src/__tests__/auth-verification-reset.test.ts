@@ -23,6 +23,7 @@ import {
 import { type EmailDispatchPayload, type IMailerService } from '../services/mailer.service.js';
 import { AuthService } from '../services/auth.service.js';
 import { AuthController, REFRESH_COOKIE_NAME } from '../controllers/auth.controller.js';
+import { CSRF_COOKIE_NAME } from '../middlewares/csrf.middleware.js';
 import { createAuthRouter } from '../routes/auth.routes.js';
 import { errorMiddleware } from '../middlewares/error.middleware.js';
 import { requestIdMiddleware } from '../middlewares/request-id.middleware.js';
@@ -285,8 +286,10 @@ describe('Phase 19: Email Verification & Password Reset', () => {
     expect(refreshRepo.tokens[0]!.revokedAt).toBeNull();
 
     const rawCookies = loginRes.headers['set-cookie'];
-    const cookieHeader = Array.isArray(rawCookies) ? rawCookies[0] : String(rawCookies);
-    const refreshCookie = cookieHeader?.split(';')[0] ?? '';
+    const cookieList = Array.isArray(rawCookies) ? rawCookies : [String(rawCookies)];
+    const refreshCookie = cookieList.find((c) => c.startsWith(`${REFRESH_COOKIE_NAME}=`))?.split(';')[0] ?? '';
+    const csrfCookie = cookieList.find((c) => c.startsWith(`${CSRF_COOKIE_NAME}=`))?.split(';')[0] ?? '';
+    const csrfToken = csrfCookie.split('=')[1] ?? '';
 
     // Request password reset
     const forgotRes = await request(testApp)
@@ -315,7 +318,8 @@ describe('Phase 19: Email Verification & Password Reset', () => {
     expect(refreshRepo.tokens[0]!.revokedAt).toBeInstanceOf(Date);
     const refreshAttempt = await request(testApp)
       .post('/api/v1/auth/refresh')
-      .set('Cookie', `${REFRESH_COOKIE_NAME}=${refreshCookie.split('=')[1]}`);
+      .set('Cookie', [`${REFRESH_COOKIE_NAME}=${refreshCookie.split('=')[1]}`, csrfCookie])
+      .set('X-CSRF-Token', csrfToken);
     expect(refreshAttempt.status).toBe(401);
 
     // Old password rejected, new password succeeds

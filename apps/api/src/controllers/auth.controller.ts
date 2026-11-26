@@ -11,6 +11,7 @@ import { authService, type AuthService } from '../services/auth.service.js';
 import { sendCreated, sendSuccess } from '../utils/response.js';
 import { UnauthorizedError } from '../errors/app-error.js';
 import { type AuthenticatedRequest } from '../middlewares/auth.middleware.js';
+import { clearCsrfToken, issueCsrfToken } from '../middlewares/csrf.middleware.js';
 import { config } from '../config.js';
 import { parseDurationToMs } from '../utils/jwt.js';
 
@@ -98,6 +99,11 @@ export class AuthController {
     }
   };
 
+  public csrfToken = (_req: Request, res: Response): void => {
+    const token = issueCsrfToken(res);
+    sendSuccess(res, { csrfToken: token });
+  };
+
   public login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const result = await this.service.login(req.body as LoginUserInput, {
@@ -106,9 +112,11 @@ export class AuthController {
       });
 
       res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions());
+      const csrfToken = issueCsrfToken(res);
       sendSuccess(res, {
         user: result.user,
         accessToken: result.accessToken,
+        csrfToken,
       });
     } catch (err) {
       next(err);
@@ -129,8 +137,10 @@ export class AuthController {
       });
 
       res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions());
+      const csrfToken = issueCsrfToken(res);
       sendSuccess(res, {
         accessToken: result.accessToken,
+        csrfToken,
       });
     } catch (err) {
       res.clearCookie(REFRESH_COOKIE_NAME, {
@@ -139,6 +149,7 @@ export class AuthController {
         sameSite: 'strict',
         path: '/api/v1/auth',
       });
+      clearCsrfToken(res);
       next(err);
     }
   };
@@ -153,6 +164,7 @@ export class AuthController {
         sameSite: 'strict',
         path: '/api/v1/auth',
       });
+      clearCsrfToken(res);
       sendSuccess(res, { loggedOut: true });
     } catch (err) {
       next(err);

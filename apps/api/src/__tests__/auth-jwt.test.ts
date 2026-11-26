@@ -26,6 +26,7 @@ import {
 import { type IMailerService } from '../services/mailer.service.js';
 import { AuthService } from '../services/auth.service.js';
 import { AuthController, REFRESH_COOKIE_NAME } from '../controllers/auth.controller.js';
+import { CSRF_COOKIE_NAME } from '../middlewares/csrf.middleware.js';
 import { createAuthRouter } from '../routes/auth.routes.js';
 import { errorMiddleware } from '../middlewares/error.middleware.js';
 import { requestIdMiddleware } from '../middlewares/request-id.middleware.js';
@@ -287,12 +288,18 @@ describe('Phase 18: Login, JWT & Rotating Refresh Tokens', () => {
         loginRes.headers['set-cookie'],
         REFRESH_COOKIE_NAME,
       );
+      const firstCsrfToken = extractCookieValue(loginRes.headers['set-cookie'], CSRF_COOKIE_NAME);
       expect(firstRefreshToken).toBeTruthy();
+      expect(firstCsrfToken).toBeTruthy();
 
-      // Valid rotation
+      // Valid rotation (with double-submit CSRF cookie + header)
       const refreshRes = await request(testApp)
         .post('/api/v1/auth/refresh')
-        .set('Cookie', `${REFRESH_COOKIE_NAME}=${firstRefreshToken}`);
+        .set('Cookie', [
+          `${REFRESH_COOKIE_NAME}=${firstRefreshToken}`,
+          `${CSRF_COOKIE_NAME}=${firstCsrfToken}`,
+        ])
+        .set('X-CSRF-Token', firstCsrfToken!);
 
       expect(refreshRes.status).toBe(200);
       expect(refreshRes.body.data.accessToken).toBeTruthy();
@@ -300,13 +307,22 @@ describe('Phase 18: Login, JWT & Rotating Refresh Tokens', () => {
         refreshRes.headers['set-cookie'],
         REFRESH_COOKIE_NAME,
       );
+      const secondCsrfToken = extractCookieValue(
+        refreshRes.headers['set-cookie'],
+        CSRF_COOKIE_NAME,
+      );
       expect(secondRefreshToken).toBeTruthy();
+      expect(secondCsrfToken).toBeTruthy();
       expect(secondRefreshToken).not.toBe(firstRefreshToken);
 
       // Replay attack: attacker re-submits the already-rotated first token
       const replayRes = await request(testApp)
         .post('/api/v1/auth/refresh')
-        .set('Cookie', `${REFRESH_COOKIE_NAME}=${firstRefreshToken}`);
+        .set('Cookie', [
+          `${REFRESH_COOKIE_NAME}=${firstRefreshToken}`,
+          `${CSRF_COOKIE_NAME}=${secondCsrfToken}`,
+        ])
+        .set('X-CSRF-Token', secondCsrfToken!);
 
       expect(replayRes.status).toBe(401);
       expect(replayRes.body.error.message).toContain('reuse detected');
@@ -314,7 +330,11 @@ describe('Phase 18: Login, JWT & Rotating Refresh Tokens', () => {
       // Entire family is now revoked, so even the second token is rejected!
       const blockedSecondRes = await request(testApp)
         .post('/api/v1/auth/refresh')
-        .set('Cookie', `${REFRESH_COOKIE_NAME}=${secondRefreshToken}`);
+        .set('Cookie', [
+          `${REFRESH_COOKIE_NAME}=${secondRefreshToken}`,
+          `${CSRF_COOKIE_NAME}=${secondCsrfToken}`,
+        ])
+        .set('X-CSRF-Token', secondCsrfToken!);
 
       expect(blockedSecondRes.status).toBe(401);
     });
@@ -325,10 +345,15 @@ describe('Phase 18: Login, JWT & Rotating Refresh Tokens', () => {
         password: 'StrongPassword123!',
       });
       const refreshToken = extractCookieValue(loginRes.headers['set-cookie'], REFRESH_COOKIE_NAME);
+      const csrfToken = extractCookieValue(loginRes.headers['set-cookie'], CSRF_COOKIE_NAME);
 
       const logoutRes = await request(testApp)
         .post('/api/v1/auth/logout')
-        .set('Cookie', `${REFRESH_COOKIE_NAME}=${refreshToken}`);
+        .set('Cookie', [
+          `${REFRESH_COOKIE_NAME}=${refreshToken}`,
+          `${CSRF_COOKIE_NAME}=${csrfToken}`,
+        ])
+        .set('X-CSRF-Token', csrfToken!);
 
       expect(logoutRes.status).toBe(200);
       expect(logoutRes.body.data.loggedOut).toBe(true);
@@ -337,7 +362,11 @@ describe('Phase 18: Login, JWT & Rotating Refresh Tokens', () => {
       // Subsequent refresh fails after logout
       const afterLogout = await request(testApp)
         .post('/api/v1/auth/refresh')
-        .set('Cookie', `${REFRESH_COOKIE_NAME}=${refreshToken}`);
+        .set('Cookie', [
+          `${REFRESH_COOKIE_NAME}=${refreshToken}`,
+          `${CSRF_COOKIE_NAME}=${csrfToken}`,
+        ])
+        .set('X-CSRF-Token', csrfToken!);
       expect(afterLogout.status).toBe(401);
     });
 

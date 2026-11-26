@@ -1,12 +1,16 @@
 import express, { type Express } from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import { config } from './config.js';
 import { requestIdMiddleware } from './middlewares/request-id.middleware.js';
 import { loggingMiddleware } from './middlewares/logging.middleware.js';
 import { createGlobalApiRateLimiter } from './middlewares/rate-limit.middleware.js';
+import {
+  createCorsMiddleware,
+  createSecurityHeadersMiddleware,
+  parseAllowedOrigins,
+  permissionsPolicyMiddleware,
+} from './middlewares/security.middleware.js';
 import { errorMiddleware } from './middlewares/error.middleware.js';
 import { notFoundMiddleware } from './middlewares/not-found.middleware.js';
 import { type IRateLimitStore } from './services/rate-limit-store.js';
@@ -15,22 +19,27 @@ import v1Routes from './routes/index.js';
 export interface CreateAppOptions {
   rateLimitStore?: IRateLimitStore;
   globalRateLimitMax?: number;
+  allowedOrigins?: string[];
+  trustProxy?: boolean | number | string;
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const app: Express = express();
 
+  app.disable('x-powered-by');
+  if (options.trustProxy !== undefined) {
+    app.set('trust proxy', options.trustProxy);
+  } else if (config.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
+  }
+
   // Security headers
-  app.use(helmet());
+  app.use(createSecurityHeadersMiddleware(config.NODE_ENV));
+  app.use(permissionsPolicyMiddleware);
 
   // Cross-Origin Resource Sharing
   app.use(
-    cors({
-      origin: config.CORS_ORIGIN,
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
-    }),
+    createCorsMiddleware(options.allowedOrigins ?? parseAllowedOrigins(config.CORS_ORIGIN)),
   );
 
   // Response compression

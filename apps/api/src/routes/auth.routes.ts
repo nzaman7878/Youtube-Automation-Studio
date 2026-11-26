@@ -10,6 +10,8 @@ import {
 import { AuthController, authController } from '../controllers/auth.controller.js';
 import { validateBody } from '../middlewares/validate.middleware.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
+import { requireCsrfForCookieSession } from '../middlewares/csrf.middleware.js';
+import { noStoreCacheHeaders } from '../middlewares/security.middleware.js';
 import {
   createAuthLoginRateLimiter,
   createAuthRefreshRateLimiter,
@@ -34,6 +36,9 @@ export function createAuthRouter(
     limiters.sensitiveLimiter ?? createAuthSensitiveRateLimiter(limiters.store);
   const refreshLimiter = limiters.refreshLimiter ?? createAuthRefreshRateLimiter(limiters.store);
 
+  router.use(noStoreCacheHeaders);
+
+  router.get('/csrf-token', controller.csrfToken);
   router.post(
     '/register',
     sensitiveLimiter,
@@ -60,8 +65,8 @@ export function createAuthRouter(
     controller.resetPassword,
   );
   router.post('/login', loginLimiter, validateBody(LoginUserSchema), controller.login);
-  router.post('/refresh', refreshLimiter, controller.refresh);
-  router.post('/logout', controller.logout);
+  router.post('/refresh', refreshLimiter, requireCsrfForCookieSession, controller.refresh);
+  router.post('/logout', requireCsrfForCookieSession, controller.logout);
   router.get('/me', authenticate, controller.me);
 
   return router;

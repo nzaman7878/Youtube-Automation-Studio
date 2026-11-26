@@ -9,8 +9,14 @@ export interface AuthenticatedUser {
   role: UserRole;
 }
 
+export interface WorkspaceContext {
+  workspaceId: string;
+  role: UserRole;
+}
+
 export interface AuthenticatedRequest extends Request {
   authUser?: AuthenticatedUser;
+  workspaceContext?: WorkspaceContext;
 }
 
 /**

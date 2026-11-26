@@ -1,5 +1,6 @@
 export * from './schemas/index.js';
 export * from './config/index.js';
+export * from './rbac/permissions.js';
 
 export const QuotaConstants = {
   DEFAULT_DAILY_QUOTA_LIMIT: 10000,

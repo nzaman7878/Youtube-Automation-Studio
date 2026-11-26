@@ -10,6 +10,7 @@
     "lint": "turbo run lint",
     "type-check": "turbo run type-check",
     "test": "turbo run test",
+    "test:docs": "pnpm --filter @yt-studio/web test",
     "test:compose": "node infra/docker/validate-compose.mjs",
     "test:ci": "node infra/ci/validate-ci.mjs",
     "clean": "turbo run clean",

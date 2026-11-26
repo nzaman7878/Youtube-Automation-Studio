@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 15 / 110 (13.6%)
-- **Current Active Phase:** Phase 15 complete. Ready for Phase 16.
+- **Completed:** 16 / 110 (14.5%)
+- **Current Active Phase:** Section B (Docs Site, Phases 11–16) complete. Ready for Section C (Phase 17).
 
 ---
 
@@ -28,13 +28,13 @@
 - [x] ✅ **Phase 9:** `SETUP.md` and `ARCHITECTURE.md` v1
 - [x] ✅ **Phase 10:** Design tokens + Tailwind theme + `DESIGN.md` v1
 
-### B. Docs Site (11–16)
+### B. Docs Site (11–16) — [6/6 COMPLETE]
 - [x] ✅ **Phase 11:** Docs page shell + layout
 - [x] ✅ **Phase 12:** Markdown renderer, code highlight, mermaid
 - [x] ✅ **Phase 13:** Sidebar navigation + routes for all 15 files
 - [x] ✅ **Phase 14:** Search, TOC, prev/next, breadcrumbs
 - [x] ✅ **Phase 15:** Seed all 15 docs with real initial content
-- [ ] ⬜ **Phase 16:** Docs nav/link integrity tests
+- [x] ✅ **Phase 16:** Docs nav/link integrity tests
 
 ### C. Auth & Security (17–26)
 - [ ] ⬜ **Phase 17:** User model + registration

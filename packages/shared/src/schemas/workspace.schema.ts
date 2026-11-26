@@ -50,9 +50,15 @@ export const WorkspaceSchema = z.object({
   updatedAt: z.date(),
 });
 
-export const CreateWorkspaceSchema = WorkspaceSchema.pick({
-  name: true,
-  slug: true,
+export const CreateWorkspaceSchema = z.object({
+  name: z.string().trim().min(2, 'Workspace name must be at least 2 characters').max(100),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(2, 'Slug must be at least 2 characters')
+    .max(100)
+    .regex(/^[a-z0-9-]+$/, 'Slug must only contain lowercase letters, numbers, and dashes'),
 });
 
 export const UpdateWorkspaceSchema = WorkspaceSchema.pick({
@@ -60,9 +66,25 @@ export const UpdateWorkspaceSchema = WorkspaceSchema.pick({
   quotaConfig: true,
 }).partial();
 
+export const InviteMemberSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Invalid email address'),
+  role: UserRoleSchema.default(UserRole.EDITOR),
+});
+
+export const AcceptInvitationSchema = z.object({
+  token: z.string().trim().min(16, 'Invalid invitation token'),
+});
+
+export const UpdateMemberRoleSchema = z.object({
+  role: UserRoleSchema,
+});
+
 export type Workspace = z.infer<typeof WorkspaceSchema>;
 export type WorkspaceMember = z.infer<typeof WorkspaceMemberSchema>;
 export type WorkspaceInvitation = z.infer<typeof WorkspaceInvitationSchema>;
 export type WorkspaceQuotaConfig = z.infer<typeof WorkspaceQuotaConfigSchema>;
 export type CreateWorkspaceInput = z.infer<typeof CreateWorkspaceSchema>;
 export type UpdateWorkspaceInput = z.infer<typeof UpdateWorkspaceSchema>;
+export type InviteMemberInput = z.infer<typeof InviteMemberSchema>;
+export type AcceptInvitationInput = z.infer<typeof AcceptInvitationSchema>;
+export type UpdateMemberRoleInput = z.infer<typeof UpdateMemberRoleSchema>;

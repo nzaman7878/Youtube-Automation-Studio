@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 20 / 110 (18.2%)
-- **Current Active Phase:** Phase 20 complete. Ready for Phase 21.
+- **Completed:** 21 / 110 (19.1%)
+- **Current Active Phase:** Phase 21 complete. Ready for Phase 22.
 
 ---
 
@@ -41,7 +41,7 @@
 - [x] ✅ **Phase 18:** Login, JWT, refresh rotation
 - [x] ✅ **Phase 19:** Email verification + password reset
 - [x] ✅ **Phase 20:** RBAC (owner, admin, editor, viewer)
-- [ ] ⬜ **Phase 21:** Workspaces/teams + invitations
+- [x] ✅ **Phase 21:** Workspaces/teams + invitations
 - [ ] ⬜ **Phase 22:** Rate limiting + brute-force protection
 - [ ] ⬜ **Phase 23:** Security headers, CORS, CSRF strategy
 - [ ] ⬜ **Phase 24:** Token encryption service (AES-256-GCM)

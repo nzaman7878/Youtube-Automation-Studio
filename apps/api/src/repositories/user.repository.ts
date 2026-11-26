@@ -13,9 +13,11 @@ export interface CreateUserRecord {
 }
 
 export interface IUserRepository {
+  findById(id: string): Promise<IUserDocument | null>;
   findByEmail(email: string, includePasswordHash?: boolean): Promise<IUserDocument | null>;
   existsByEmail(email: string): Promise<boolean>;
   createUser(data: CreateUserRecord): Promise<IUserDocument>;
+  updateLastLogin(id: string): Promise<void>;
 }
 
 export class UserRepository extends BaseRepository<IUserDocument> implements IUserRepository {
@@ -45,6 +47,10 @@ export class UserRepository extends BaseRepository<IUserDocument> implements IUs
       email: data.email.toLowerCase().trim(),
       name: data.name.trim(),
     });
+  }
+
+  public async updateLastLogin(id: string): Promise<void> {
+    await this.model.updateOne({ _id: id }, { $set: { lastLoginAt: new Date() } }).exec();
   }
 }
 

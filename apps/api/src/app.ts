@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
+import cookieParser from 'cookie-parser';
 import { config } from './config.js';
 import { requestIdMiddleware } from './middlewares/request-id.middleware.js';
 import { loggingMiddleware } from './middlewares/logging.middleware.js';
@@ -31,6 +32,7 @@ export function createApp(): Express {
   // Request parsing
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  app.use(cookieParser());
 
   // Tracing & Logging
   app.use(requestIdMiddleware);

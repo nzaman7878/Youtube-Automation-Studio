@@ -15,6 +15,10 @@ import { app as mainApp } from '../app.js';
 class InMemoryUserRepository implements IUserRepository {
   private users: IUserDocument[] = [];
 
+  public async findById(id: string): Promise<IUserDocument | null> {
+    return this.users.find((u) => String(u._id) === id && !u.isDeleted) ?? null;
+  }
+
   public async findByEmail(email: string): Promise<IUserDocument | null> {
     const normalized = email.toLowerCase().trim();
     return this.users.find((u) => u.email === normalized && !u.isDeleted) ?? null;
@@ -33,6 +37,13 @@ class InMemoryUserRepository implements IUserRepository {
     });
     this.users.push(doc);
     return doc;
+  }
+
+  public async updateLastLogin(id: string): Promise<void> {
+    const user = await this.findById(id);
+    if (user) {
+      user.lastLoginAt = new Date();
+    }
   }
 }
 

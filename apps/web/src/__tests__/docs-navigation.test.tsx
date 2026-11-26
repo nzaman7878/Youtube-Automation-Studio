@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { DOCS_REGISTRY, DOC_GROUPS } from '../config/docs.registry';
+import { getAllLoadedDocs } from '../utils/docs-loader';
 
 const REQUIRED_15_FILENAMES = [
   'ARCHITECTURE.md',
@@ -89,15 +90,26 @@ describe('Phase 13: Sidebar Navigation & Routes for All 15 Docs', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders structured fallback for registered docs awaiting Phase 15 seeding', () => {
+  it('seeds and loads real markdown content for all 15 documentation files', () => {
+    const loadedDocs = getAllLoadedDocs();
+    expect(loadedDocs).toHaveLength(15);
+    for (const doc of loadedDocs) {
+      expect(doc.isSeeded, `Expected ${doc.entry.filename} to be seeded`).toBe(true);
+      expect(doc.content?.trim().length).toBeGreaterThan(100);
+    }
+
     render(
       <MemoryRouter initialEntries={['/docs/auth-security']}>
         <AppRoutes />
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Auth & Security' })).toBeInTheDocument();
-    expect(screen.getByText('Target File: /docs/AUTH_SECURITY.md')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: /Authentication, Cryptography & Security Architecture/i,
+      }),
+    ).toBeInTheDocument();
   });
 
   it('renders 404 Document Not Found state for unknown doc slugs', () => {

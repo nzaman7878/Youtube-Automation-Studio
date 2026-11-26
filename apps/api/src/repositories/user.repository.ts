@@ -1,4 +1,4 @@
-import { type UserRole, type UserStatus, type UserProfile } from '@yt-studio/shared';
+import { UserRole, UserStatus, type UserProfile } from '@yt-studio/shared';
 import { BaseRepository } from './base.repository.js';
 import { UserModel, type IUserDocument } from '../models/user.model.js';
 
@@ -18,6 +18,8 @@ export interface IUserRepository {
   existsByEmail(email: string): Promise<boolean>;
   createUser(data: CreateUserRecord): Promise<IUserDocument>;
   updateLastLogin(id: string): Promise<void>;
+  markEmailVerified(id: string): Promise<IUserDocument | null>;
+  updatePasswordHash(id: string, passwordHash: string): Promise<void>;
 }
 
 export class UserRepository extends BaseRepository<IUserDocument> implements IUserRepository {
@@ -51,6 +53,25 @@ export class UserRepository extends BaseRepository<IUserDocument> implements IUs
 
   public async updateLastLogin(id: string): Promise<void> {
     await this.model.updateOne({ _id: id }, { $set: { lastLoginAt: new Date() } }).exec();
+  }
+
+  public async markEmailVerified(id: string): Promise<IUserDocument | null> {
+    return this.model
+      .findByIdAndUpdate(
+        id,
+        {
+          $set: {
+            emailVerified: true,
+            status: UserStatus.ACTIVE,
+          },
+        },
+        { new: true },
+      )
+      .exec();
+  }
+
+  public async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
+    await this.model.updateOne({ _id: id }, { $set: { passwordHash } }).exec();
   }
 }
 

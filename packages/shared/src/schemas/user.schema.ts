@@ -49,6 +49,26 @@ export const LoginUserSchema = z.object({
   password: z.string().min(1, 'Password is required').max(128),
 });
 
+export const VerifyEmailSchema = z.object({
+  token: z.string().trim().min(32, 'Invalid verification token'),
+});
+
+export const ResendVerificationSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Invalid email address'),
+});
+
+export const ForgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Invalid email address'),
+});
+
+export const ResetPasswordSchema = z.object({
+  token: z.string().trim().min(32, 'Invalid password reset token'),
+  newPassword: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long')
+    .max(128, 'Password cannot exceed 128 characters'),
+});
+
 export const CreateUserSchema = UserSchema.pick({
   email: true,
   name: true,
@@ -65,6 +85,10 @@ export const UpdateUserSchema = UserSchema.pick({
 export type User = z.infer<typeof UserSchema>;
 export type RegisterUserInput = z.infer<typeof RegisterUserSchema>;
 export type LoginUserInput = z.infer<typeof LoginUserSchema>;
+export type VerifyEmailInput = z.infer<typeof VerifyEmailSchema>;
+export type ResendVerificationInput = z.infer<typeof ResendVerificationSchema>;
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof ResetPasswordSchema>;
 export type CreateUserInput = z.infer<typeof CreateUserSchema>;
 export type UpdateUserInput = z.infer<typeof UpdateUserSchema>;
 export type UserProfile = z.infer<typeof UserProfileSchema>;

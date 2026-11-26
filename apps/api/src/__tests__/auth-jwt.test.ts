@@ -18,6 +18,12 @@ import {
   type CreateRefreshTokenRecord,
   type IRefreshTokenRepository,
 } from '../repositories/refresh-token.repository.js';
+import { AuthTokenModel, type AuthTokenType, type IAuthTokenDocument } from '../models/auth-token.model.js';
+import {
+  type CreateAuthTokenRecord,
+  type IAuthTokenRepository,
+} from '../repositories/auth-token.repository.js';
+import { type IMailerService } from '../services/mailer.service.js';
 import { AuthService } from '../services/auth.service.js';
 import { AuthController, REFRESH_COOKIE_NAME } from '../controllers/auth.controller.js';
 import { createAuthRouter } from '../routes/auth.routes.js';
@@ -58,7 +64,38 @@ class InMemoryUserRepository implements IUserRepository {
       user.lastLoginAt = new Date();
     }
   }
+
+  public async markEmailVerified(id: string): Promise<IUserDocument | null> {
+    const user = await this.findById(id);
+    if (!user) return null;
+    user.emailVerified = true;
+    user.status = UserStatus.ACTIVE;
+    return user;
+  }
+
+  public async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
+    const user = await this.findById(id);
+    if (user) {
+      user.passwordHash = passwordHash;
+    }
+  }
 }
+
+class NoopAuthTokenRepository implements IAuthTokenRepository {
+  public async createToken(data: CreateAuthTokenRecord): Promise<IAuthTokenDocument> {
+    return new AuthTokenModel(data);
+  }
+  public async findValidToken(_hash: string, _type: AuthTokenType): Promise<IAuthTokenDocument | null> {
+    return null;
+  }
+  public async markUsed(_hash: string): Promise<void> {}
+  public async invalidateExisting(_userId: string, _type: AuthTokenType): Promise<void> {}
+}
+
+const noopMailer: IMailerService = {
+  sendVerificationEmail: async () => {},
+  sendPasswordResetEmail: async () => {},
+};
 
 class InMemoryRefreshTokenRepository implements IRefreshTokenRepository {
   public tokens: IRefreshTokenDocument[] = [];
@@ -101,7 +138,7 @@ class InMemoryRefreshTokenRepository implements IRefreshTokenRepository {
 function createAuthTestApp() {
   const userRepo = new InMemoryUserRepository();
   const tokenRepo = new InMemoryRefreshTokenRepository();
-  const service = new AuthService(userRepo, tokenRepo);
+  const service = new AuthService(userRepo, tokenRepo, new NoopAuthTokenRepository(), noopMailer);
   const controller = new AuthController(service);
 
   const testApp = express();

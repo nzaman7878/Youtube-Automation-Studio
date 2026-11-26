@@ -6,6 +6,7 @@ import {
   type RegisterUserInput,
 } from '@yt-studio/shared';
 import {
+  BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
@@ -24,8 +25,17 @@ import {
   refreshTokenRepository,
   type IRefreshTokenRepository,
 } from '../repositories/refresh-token.repository.js';
+import {
+  authTokenRepository,
+  type IAuthTokenRepository,
+} from '../repositories/auth-token.repository.js';
+import { AuthTokenType } from '../models/auth-token.model.js';
+import { mailerService, type IMailerService } from './mailer.service.js';
 import { config } from '../config.js';
 import { logger } from '../logger/index.js';
+
+const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 
 export interface PublicUserDto {
   id: string;
@@ -63,17 +73,41 @@ export interface RefreshResult {
 export class AuthService {
   private readonly userRepo: IUserRepository;
   private readonly tokenRepo: IRefreshTokenRepository;
+  private readonly authTokenRepo: IAuthTokenRepository;
+  private readonly mailer: IMailerService;
 
   constructor(
     userRepo: IUserRepository = userRepository,
     tokenRepo: IRefreshTokenRepository = refreshTokenRepository,
+    authTokenRepo: IAuthTokenRepository = authTokenRepository,
+    mailer: IMailerService = mailerService,
   ) {
     this.userRepo = userRepo;
     this.tokenRepo = tokenRepo;
+    this.authTokenRepo = authTokenRepo;
+    this.mailer = mailer;
+  }
+
+  private async issueAuthToken(
+    userId: string,
+    type: AuthTokenType,
+    ttlMs: number,
+  ): Promise<string> {
+    await this.authTokenRepo.invalidateExisting(userId, type);
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    await this.authTokenRepo.createToken({
+      userId,
+      type,
+      tokenHash: hashToken(rawToken),
+      expiresAt: new Date(Date.now() + ttlMs),
+    });
+
+    return rawToken;
   }
 
   /**
-   * Registers a new user account with server-enforced defaults and scrypt password hashing.
+   * Registers a new user account, hashes password with scrypt, and sends an email verification token.
    */
   public async register(input: RegisterUserInput): Promise<PublicUserDto> {
     const normalizedEmail = input.email.toLowerCase().trim();
@@ -99,9 +133,107 @@ export class AuthService {
     });
 
     const publicUser = createdUser.toJSON() as unknown as PublicUserDto;
+    const verificationToken = await this.issueAuthToken(
+      publicUser.id,
+      AuthTokenType.EMAIL_VERIFICATION,
+      EMAIL_VERIFICATION_TTL_MS,
+    );
+    await this.mailer.sendVerificationEmail(publicUser.email, publicUser.name, verificationToken);
+
     logger.info({ userId: publicUser.id }, 'New user registered');
 
     return publicUser;
+  }
+
+  /**
+   * Verifies a user's email address using a single-use verification token.
+   */
+  public async verifyEmail(rawToken: string): Promise<PublicUserDto> {
+    const tokenHash = hashToken(rawToken);
+    const tokenRecord = await this.authTokenRepo.findValidToken(
+      tokenHash,
+      AuthTokenType.EMAIL_VERIFICATION,
+    );
+
+    if (!tokenRecord) {
+      throw new BadRequestError('Invalid or expired verification token');
+    }
+
+    await this.authTokenRepo.markUsed(tokenHash);
+    const updatedUser = await this.userRepo.markEmailVerified(tokenRecord.userId);
+    if (!updatedUser) {
+      throw new NotFoundError('User account not found');
+    }
+
+    logger.info({ userId: tokenRecord.userId }, 'User email verified');
+    return updatedUser.toJSON() as unknown as PublicUserDto;
+  }
+
+  /**
+   * Re-issues an email verification token when account exists and is unverified (anti-enumeration).
+   */
+  public async resendVerification(email: string): Promise<void> {
+    const normalizedEmail = email.toLowerCase().trim();
+    const userDoc = await this.userRepo.findByEmail(normalizedEmail);
+
+    if (!userDoc || userDoc.emailVerified || userDoc.status === UserStatus.SUSPENDED) {
+      return;
+    }
+
+    const publicUser = userDoc.toJSON() as unknown as PublicUserDto;
+    const verificationToken = await this.issueAuthToken(
+      publicUser.id,
+      AuthTokenType.EMAIL_VERIFICATION,
+      EMAIL_VERIFICATION_TTL_MS,
+    );
+    await this.mailer.sendVerificationEmail(publicUser.email, publicUser.name, verificationToken);
+  }
+
+  /**
+   * Initiates password reset by emailing a single-use 1-hour reset token (anti-enumeration).
+   */
+  public async forgotPassword(email: string): Promise<void> {
+    const normalizedEmail = email.toLowerCase().trim();
+    const userDoc = await this.userRepo.findByEmail(normalizedEmail);
+
+    if (!userDoc || userDoc.status === UserStatus.SUSPENDED) {
+      return;
+    }
+
+    const publicUser = userDoc.toJSON() as unknown as PublicUserDto;
+    const resetToken = await this.issueAuthToken(
+      publicUser.id,
+      AuthTokenType.PASSWORD_RESET,
+      PASSWORD_RESET_TTL_MS,
+    );
+    await this.mailer.sendPasswordResetEmail(publicUser.email, publicUser.name, resetToken);
+  }
+
+  /**
+   * Completes password reset, marks token used, and revokes all active refresh token families.
+   */
+  public async resetPassword(rawToken: string, newPassword: string): Promise<void> {
+    const tokenHash = hashToken(rawToken);
+    const tokenRecord = await this.authTokenRepo.findValidToken(
+      tokenHash,
+      AuthTokenType.PASSWORD_RESET,
+    );
+
+    if (!tokenRecord) {
+      throw new BadRequestError('Invalid or expired password reset token');
+    }
+
+    const userDoc = await this.userRepo.findById(tokenRecord.userId);
+    if (!userDoc || userDoc.status === UserStatus.SUSPENDED) {
+      throw new BadRequestError('Invalid or expired password reset token');
+    }
+
+    const nextHash = await hashPassword(newPassword);
+    await this.userRepo.updatePasswordHash(tokenRecord.userId, nextHash);
+    await this.authTokenRepo.markUsed(tokenHash);
+    await this.tokenRepo.revokeAllForUser(tokenRecord.userId);
+
+    logger.info({ userId: tokenRecord.userId }, 'Password reset completed and active sessions revoked');
   }
 
   /**

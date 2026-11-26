@@ -1,5 +1,12 @@
 import { type Request, type Response, type NextFunction, type CookieOptions } from 'express';
-import { type LoginUserInput, type RegisterUserInput } from '@yt-studio/shared';
+import {
+  type ForgotPasswordInput,
+  type LoginUserInput,
+  type RegisterUserInput,
+  type ResendVerificationInput,
+  type ResetPasswordInput,
+  type VerifyEmailInput,
+} from '@yt-studio/shared';
 import { authService, type AuthService } from '../services/auth.service.js';
 import { sendCreated, sendSuccess } from '../utils/response.js';
 import { UnauthorizedError } from '../errors/app-error.js';
@@ -30,6 +37,62 @@ export class AuthController {
     try {
       const user = await this.service.register(req.body as RegisterUserInput);
       sendCreated(res, { user });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public verifyEmail = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { token } = req.body as VerifyEmailInput;
+      const user = await this.service.verifyEmail(token);
+      sendSuccess(res, { user, verified: true });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public resendVerification = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const { email } = req.body as ResendVerificationInput;
+      await this.service.resendVerification(email);
+      sendSuccess(res, {
+        message: 'If an unverified account exists for that email, a verification link has been sent.',
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public forgotPassword = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const { email } = req.body as ForgotPasswordInput;
+      await this.service.forgotPassword(email);
+      sendSuccess(res, {
+        message: 'If an account exists for that email, a password reset link has been sent.',
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public resetPassword = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const { token, newPassword } = req.body as ResetPasswordInput;
+      await this.service.resetPassword(token, newPassword);
+      sendSuccess(res, { passwordReset: true });
     } catch (err) {
       next(err);
     }

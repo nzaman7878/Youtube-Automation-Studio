@@ -153,3 +153,18 @@ export function getDocsGrouped(): Array<{ group: DocGroupName; items: DocEntry[]
     items: DOCS_REGISTRY.filter((entry) => entry.group === group),
   }));
 }
+
+export function getAdjacentDocs(slug: string): { prev: DocEntry | null; next: DocEntry | null } {
+  const index = DOCS_REGISTRY.findIndex((entry) => entry.slug === slug);
+  if (index === -1) {
+    return { prev: null, next: null };
+  }
+  return {
+    prev: index > 0 ? (DOCS_REGISTRY[index - 1] ?? null) : null,
+    next: index < DOCS_REGISTRY.length - 1 ? (DOCS_REGISTRY[index + 1] ?? null) : null,
+  };
+}
+
+export function getFirstDocInGroup(group: DocGroupName): DocEntry | undefined {
+  return DOCS_REGISTRY.find((entry) => entry.group === group);
+}

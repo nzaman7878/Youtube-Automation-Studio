@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import {
   ForgotPasswordSchema,
   LoginUserSchema,
@@ -10,21 +10,57 @@ import {
 import { AuthController, authController } from '../controllers/auth.controller.js';
 import { validateBody } from '../middlewares/validate.middleware.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
+import {
+  createAuthLoginRateLimiter,
+  createAuthRefreshRateLimiter,
+  createAuthSensitiveRateLimiter,
+} from '../middlewares/rate-limit.middleware.js';
+import { type IRateLimitStore } from '../services/rate-limit-store.js';
 
-export function createAuthRouter(controller: AuthController = authController): Router {
+export interface AuthRouterRateLimiters {
+  loginLimiter?: RequestHandler;
+  sensitiveLimiter?: RequestHandler;
+  refreshLimiter?: RequestHandler;
+  store?: IRateLimitStore;
+}
+
+export function createAuthRouter(
+  controller: AuthController = authController,
+  limiters: AuthRouterRateLimiters = {},
+): Router {
   const router = Router();
+  const loginLimiter = limiters.loginLimiter ?? createAuthLoginRateLimiter(limiters.store);
+  const sensitiveLimiter =
+    limiters.sensitiveLimiter ?? createAuthSensitiveRateLimiter(limiters.store);
+  const refreshLimiter = limiters.refreshLimiter ?? createAuthRefreshRateLimiter(limiters.store);
 
-  router.post('/register', validateBody(RegisterUserSchema), controller.register);
-  router.post('/verify-email', validateBody(VerifyEmailSchema), controller.verifyEmail);
+  router.post(
+    '/register',
+    sensitiveLimiter,
+    validateBody(RegisterUserSchema),
+    controller.register,
+  );
+  router.post('/verify-email', sensitiveLimiter, validateBody(VerifyEmailSchema), controller.verifyEmail);
   router.post(
     '/resend-verification',
+    sensitiveLimiter,
     validateBody(ResendVerificationSchema),
     controller.resendVerification,
   );
-  router.post('/forgot-password', validateBody(ForgotPasswordSchema), controller.forgotPassword);
-  router.post('/reset-password', validateBody(ResetPasswordSchema), controller.resetPassword);
-  router.post('/login', validateBody(LoginUserSchema), controller.login);
-  router.post('/refresh', controller.refresh);
+  router.post(
+    '/forgot-password',
+    sensitiveLimiter,
+    validateBody(ForgotPasswordSchema),
+    controller.forgotPassword,
+  );
+  router.post(
+    '/reset-password',
+    sensitiveLimiter,
+    validateBody(ResetPasswordSchema),
+    controller.resetPassword,
+  );
+  router.post('/login', loginLimiter, validateBody(LoginUserSchema), controller.login);
+  router.post('/refresh', refreshLimiter, controller.refresh);
   router.post('/logout', controller.logout);
   router.get('/me', authenticate, controller.me);
 

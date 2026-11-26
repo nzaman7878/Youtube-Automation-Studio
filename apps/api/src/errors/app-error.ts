@@ -65,3 +65,19 @@ export class QuotaExceededError extends AppError {
     super(message, 429, 'QUOTA_EXCEEDED', true, details);
   }
 }
+
+export class TooManyRequestsError extends AppError {
+  public readonly retryAfterSeconds?: number;
+
+  constructor(
+    message = 'Too many requests, please try again later',
+    retryAfterSeconds?: number,
+    code = 'RATE_LIMIT_EXCEEDED',
+    details?: Record<string, unknown>,
+  ) {
+    const mergedDetails =
+      retryAfterSeconds !== undefined ? { retryAfterSeconds, ...(details ?? {}) } : details;
+    super(message, 429, code, true, mergedDetails);
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}

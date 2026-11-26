@@ -1,6 +1,6 @@
 import { type Request, type Response, type NextFunction } from 'express';
 import { ZodError } from 'zod';
-import { AppError } from '../errors/app-error.js';
+import { AppError, TooManyRequestsError } from '../errors/app-error.js';
 import { logger } from '../logger/index.js';
 import { config } from '../config.js';
 import { type ApiResponse } from '../utils/response.js';
@@ -19,6 +19,10 @@ export function errorMiddleware(
   if (err instanceof AppError) {
     if (!err.isOperational) {
       logger.error({ err, requestId }, `Critical non-operational error: ${err.message}`);
+    }
+
+    if (err instanceof TooManyRequestsError && err.retryAfterSeconds !== undefined) {
+      res.setHeader('Retry-After', String(err.retryAfterSeconds));
     }
 
     const payload: ApiResponse = {

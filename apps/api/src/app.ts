@@ -6,11 +6,18 @@ import cookieParser from 'cookie-parser';
 import { config } from './config.js';
 import { requestIdMiddleware } from './middlewares/request-id.middleware.js';
 import { loggingMiddleware } from './middlewares/logging.middleware.js';
+import { createGlobalApiRateLimiter } from './middlewares/rate-limit.middleware.js';
 import { errorMiddleware } from './middlewares/error.middleware.js';
 import { notFoundMiddleware } from './middlewares/not-found.middleware.js';
+import { type IRateLimitStore } from './services/rate-limit-store.js';
 import v1Routes from './routes/index.js';
 
-export function createApp(): Express {
+export interface CreateAppOptions {
+  rateLimitStore?: IRateLimitStore;
+  globalRateLimitMax?: number;
+}
+
+export function createApp(options: CreateAppOptions = {}): Express {
   const app: Express = express();
 
   // Security headers
@@ -43,8 +50,8 @@ export function createApp(): Express {
     res.redirect(301, '/api/v1/health');
   });
 
-  // API v1 Routing
-  app.use('/api/v1', v1Routes);
+  // API v1 Global Rate Limiting & Routing
+  app.use('/api/v1', createGlobalApiRateLimiter(options.rateLimitStore, options.globalRateLimitMax), v1Routes);
 
   // Catch unmatched routes (404)
   app.use(notFoundMiddleware);

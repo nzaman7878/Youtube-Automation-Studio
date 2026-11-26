@@ -31,6 +31,7 @@ import {
 } from '../repositories/auth-token.repository.js';
 import { AuthTokenType } from '../models/auth-token.model.js';
 import { mailerService, type IMailerService } from './mailer.service.js';
+import { bruteForceService, type IBruteForceService } from './brute-force.service.js';
 import { config } from '../config.js';
 import { logger } from '../logger/index.js';
 
@@ -75,17 +76,20 @@ export class AuthService {
   private readonly tokenRepo: IRefreshTokenRepository;
   private readonly authTokenRepo: IAuthTokenRepository;
   private readonly mailer: IMailerService;
+  private readonly bruteForce: IBruteForceService;
 
   constructor(
     userRepo: IUserRepository = userRepository,
     tokenRepo: IRefreshTokenRepository = refreshTokenRepository,
     authTokenRepo: IAuthTokenRepository = authTokenRepository,
     mailer: IMailerService = mailerService,
+    bruteForce: IBruteForceService = bruteForceService,
   ) {
     this.userRepo = userRepo;
     this.tokenRepo = tokenRepo;
     this.authTokenRepo = authTokenRepo;
     this.mailer = mailer;
+    this.bruteForce = bruteForce;
   }
 
   private async issueAuthToken(
@@ -232,6 +236,7 @@ export class AuthService {
     await this.userRepo.updatePasswordHash(tokenRecord.userId, nextHash);
     await this.authTokenRepo.markUsed(tokenHash);
     await this.tokenRepo.revokeAllForUser(tokenRecord.userId);
+    await this.bruteForce.recordSuccess(userDoc.email);
 
     logger.info({ userId: tokenRecord.userId }, 'Password reset completed and active sessions revoked');
   }
@@ -241,20 +246,26 @@ export class AuthService {
    */
   public async login(input: LoginUserInput, meta: SessionMeta = {}): Promise<LoginResult> {
     const normalizedEmail = input.email.toLowerCase().trim();
+    await this.bruteForce.assertNotLocked(normalizedEmail, meta.ipAddress);
+
     const userDoc = await this.userRepo.findByEmail(normalizedEmail, true);
 
     if (!userDoc) {
+      await this.bruteForce.recordFailure(normalizedEmail, meta.ipAddress);
       throw new UnauthorizedError('Invalid email or password');
     }
 
     const passwordValid = await verifyPassword(input.password, userDoc.passwordHash);
     if (!passwordValid) {
+      await this.bruteForce.recordFailure(normalizedEmail, meta.ipAddress);
       throw new UnauthorizedError('Invalid email or password');
     }
 
     if (userDoc.status === UserStatus.SUSPENDED) {
       throw new ForbiddenError('Account has been suspended');
     }
+
+    await this.bruteForce.recordSuccess(normalizedEmail, meta.ipAddress);
 
     const publicUser = userDoc.toJSON() as unknown as PublicUserDto;
     const familyId = crypto.randomUUID();

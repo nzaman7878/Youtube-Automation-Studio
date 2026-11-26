@@ -34,6 +34,11 @@ export class WorkspaceController {
       const workspace = await this.service.createWorkspace(
         authReq.authUser.id,
         req.body as CreateWorkspaceInput,
+        {
+          actorUserId: authReq.authUser.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
       );
       sendCreated(res, { workspace });
     } catch (err) {
@@ -66,11 +71,17 @@ export class WorkspaceController {
 
   public update = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      const authReq = req as AuthenticatedRequest;
       const workspaceId = getRequiredParam(req, 'workspaceId', 'Workspace ID is required');
 
       const workspace = await this.service.updateWorkspace(
         workspaceId,
         req.body as UpdateWorkspaceInput,
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
       );
       sendSuccess(res, { workspace });
     } catch (err) {
@@ -80,9 +91,14 @@ export class WorkspaceController {
 
   public remove = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      const authReq = req as AuthenticatedRequest;
       const workspaceId = getRequiredParam(req, 'workspaceId', 'Workspace ID is required');
 
-      await this.service.deleteWorkspace(workspaceId);
+      await this.service.deleteWorkspace(workspaceId, {
+        actorUserId: authReq.authUser?.id,
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
       sendSuccess(res, { deleted: true });
     } catch (err) {
       next(err);

@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import {
   AcceptInvitationSchema,
+  AuditLogQuerySchema,
   CreateWorkspaceSchema,
   InviteMemberSchema,
   Permission,
@@ -10,15 +11,17 @@ import {
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { requirePermission } from '../middlewares/rbac.middleware.js';
 import { requireWorkspaceMember } from '../middlewares/workspace.middleware.js';
-import { validateBody } from '../middlewares/validate.middleware.js';
+import { validateBody, validateQuery } from '../middlewares/validate.middleware.js';
 import {
   WorkspaceController,
   workspaceController,
 } from '../controllers/workspace.controller.js';
+import { AuditController, auditController } from '../controllers/audit.controller.js';
 
 export function createWorkspaceRouter(
   controller: WorkspaceController = workspaceController,
   workspaceMemberGuard: RequestHandler = requireWorkspaceMember,
+  auditCtrl: AuditController = auditController,
 ): Router {
   const router = Router();
 
@@ -84,6 +87,14 @@ export function createWorkspaceRouter(
     workspaceMemberGuard,
     requirePermission(Permission.MEMBER_MANAGE),
     controller.removeMember,
+  );
+
+  router.get(
+    '/:workspaceId/audit-logs',
+    workspaceMemberGuard,
+    requirePermission(Permission.AUDIT_READ),
+    validateQuery(AuditLogQuerySchema),
+    auditCtrl.listWorkspaceLogs,
   );
 
   return router;

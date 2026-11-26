@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import {
+  AuditAction,
+  AuditTarget,
   SubscriptionTier,
   UserRole,
   canAssignRole,
@@ -24,31 +26,42 @@ import {
 } from '../repositories/workspace-invitation.repository.js';
 import { userRepository, type IUserRepository } from '../repositories/user.repository.js';
 import { mailerService, type IMailerService } from './mailer.service.js';
+import { auditService, type IAuditService } from './audit.service.js';
 import { logger } from '../logger/index.js';
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface WorkspaceAuditContext {
+  actorUserId?: string;
+  ipAddress?: string;
+  userAgent?: string;
+}
 
 export class WorkspaceService {
   private readonly workspaceRepo: IWorkspaceRepository;
   private readonly invitationRepo: IWorkspaceInvitationRepository;
   private readonly userRepo: IUserRepository;
   private readonly mailer: IMailerService;
+  private readonly audit: IAuditService;
 
   constructor(
     workspaceRepo: IWorkspaceRepository = workspaceRepository,
     invitationRepo: IWorkspaceInvitationRepository = workspaceInvitationRepository,
     userRepo: IUserRepository = userRepository,
     mailer: IMailerService = mailerService,
+    audit: IAuditService = auditService,
   ) {
     this.workspaceRepo = workspaceRepo;
     this.invitationRepo = invitationRepo;
     this.userRepo = userRepo;
     this.mailer = mailer;
+    this.audit = audit;
   }
 
   public async createWorkspace(
     ownerUserId: string,
     input: CreateWorkspaceInput,
+    auditMeta: WorkspaceAuditContext = {},
   ): Promise<Record<string, unknown>> {
     const normalizedSlug = input.slug.toLowerCase().trim();
 
@@ -77,7 +90,22 @@ export class WorkspaceService {
     });
 
     const dto = created.toJSON() as Record<string, unknown>;
-    logger.info({ workspaceId: dto['id'], ownerUserId }, 'Workspace created');
+    const workspaceId = String(dto['id']);
+    logger.info({ workspaceId, ownerUserId }, 'Workspace created');
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: ownerUserId,
+      action: AuditAction.CREATE,
+      targetType: AuditTarget.WORKSPACE,
+      targetId: workspaceId,
+      ipAddress: auditMeta.ipAddress,
+      userAgent: auditMeta.userAgent,
+      newState: {
+        name: created.name,
+        slug: created.slug,
+        tier: created.tier,
+      },
+    });
     return dto;
   }
 
@@ -97,20 +125,51 @@ export class WorkspaceService {
   public async updateWorkspace(
     workspaceId: string,
     input: UpdateWorkspaceInput,
+    auditMeta: WorkspaceAuditContext = {},
   ): Promise<Record<string, unknown>> {
+    const existing = await this.workspaceRepo.findById(workspaceId);
+    if (!existing) {
+      throw new NotFoundError('Workspace not found');
+    }
+
+    const previousState = { name: existing.name, tier: existing.tier };
     const updated = await this.workspaceRepo.updateWorkspace(workspaceId, input);
     if (!updated) {
       throw new NotFoundError('Workspace not found');
     }
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditMeta.actorUserId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.WORKSPACE,
+      targetId: workspaceId,
+      ipAddress: auditMeta.ipAddress,
+      userAgent: auditMeta.userAgent,
+      previousState,
+      newState: { name: updated.name, tier: updated.tier },
+    });
     return updated.toJSON() as Record<string, unknown>;
   }
 
-  public async deleteWorkspace(workspaceId: string): Promise<void> {
+  public async deleteWorkspace(
+    workspaceId: string,
+    auditMeta: WorkspaceAuditContext = {},
+  ): Promise<void> {
     const deleted = await this.workspaceRepo.softDeleteWorkspace(workspaceId);
     if (!deleted) {
       throw new NotFoundError('Workspace not found');
     }
     logger.info({ workspaceId }, 'Workspace soft-deleted');
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditMeta.actorUserId,
+      action: AuditAction.DELETE,
+      targetType: AuditTarget.WORKSPACE,
+      targetId: workspaceId,
+      ipAddress: auditMeta.ipAddress,
+      userAgent: auditMeta.userAgent,
+    });
   }
 
   public async inviteMember(
@@ -250,10 +309,20 @@ export class WorkspaceService {
       throw new ForbiddenError('Only an OWNER can modify another OWNER');
     }
 
+    const previousRole = targetMember.role;
     const updated = await this.workspaceRepo.updateMemberRole(workspaceId, targetUserId, newRole);
     if (!updated) {
       throw new NotFoundError('Workspace member not found');
     }
+    await this.audit.recordSafe({
+      workspaceId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.USER,
+      targetId: targetUserId,
+      previousState: { role: previousRole },
+      newState: { role: newRole },
+      metadata: { event: 'MEMBER_ROLE_UPDATED' },
+    });
     return updated.toJSON() as Record<string, unknown>;
   }
 
@@ -280,10 +349,19 @@ export class WorkspaceService {
       throw new ForbiddenError('Only an OWNER can remove another OWNER');
     }
 
+    const removedRole = targetMember.role;
     const updated = await this.workspaceRepo.removeMember(workspaceId, targetUserId);
     if (!updated) {
       throw new NotFoundError('Workspace not found');
     }
+    await this.audit.recordSafe({
+      workspaceId,
+      action: AuditAction.DELETE,
+      targetType: AuditTarget.USER,
+      targetId: targetUserId,
+      previousState: { role: removedRole },
+      metadata: { event: 'MEMBER_REMOVED' },
+    });
     return updated.toJSON() as Record<string, unknown>;
   }
 }

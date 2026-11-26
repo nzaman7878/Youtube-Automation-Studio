@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import {
+  AuditAction,
+  AuditTarget,
   UserRole,
   UserStatus,
   type LoginUserInput,
@@ -32,6 +34,7 @@ import {
 import { AuthTokenType } from '../models/auth-token.model.js';
 import { mailerService, type IMailerService } from './mailer.service.js';
 import { bruteForceService, type IBruteForceService } from './brute-force.service.js';
+import { auditService, type IAuditService } from './audit.service.js';
 import { config } from '../config.js';
 import { logger } from '../logger/index.js';
 
@@ -77,6 +80,7 @@ export class AuthService {
   private readonly authTokenRepo: IAuthTokenRepository;
   private readonly mailer: IMailerService;
   private readonly bruteForce: IBruteForceService;
+  private readonly audit: IAuditService;
 
   constructor(
     userRepo: IUserRepository = userRepository,
@@ -84,12 +88,14 @@ export class AuthService {
     authTokenRepo: IAuthTokenRepository = authTokenRepository,
     mailer: IMailerService = mailerService,
     bruteForce: IBruteForceService = bruteForceService,
+    audit: IAuditService = auditService,
   ) {
     this.userRepo = userRepo;
     this.tokenRepo = tokenRepo;
     this.authTokenRepo = authTokenRepo;
     this.mailer = mailer;
     this.bruteForce = bruteForce;
+    this.audit = audit;
   }
 
   private async issueAuthToken(
@@ -296,6 +302,15 @@ export class AuthService {
 
     await this.userRepo.updateLastLogin(publicUser.id);
     logger.info({ userId: publicUser.id, familyId }, 'User authenticated');
+    await this.audit.recordSafe({
+      userId: publicUser.id,
+      action: AuditAction.LOGIN,
+      targetType: AuditTarget.USER,
+      targetId: publicUser.id,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      metadata: { familyId },
+    });
 
     return {
       user: publicUser,
@@ -379,11 +394,25 @@ export class AuthService {
     try {
       const payload = verifyRefreshToken(rawRefreshToken);
       await this.tokenRepo.revokeFamily(payload.familyId);
+      await this.audit.recordSafe({
+        userId: payload.sub,
+        action: AuditAction.LOGOUT,
+        targetType: AuditTarget.USER,
+        targetId: payload.sub,
+        metadata: { familyId: payload.familyId },
+      });
     } catch {
       const tokenHash = hashToken(rawRefreshToken);
       const record = await this.tokenRepo.findByTokenHash(tokenHash);
       if (record) {
         await this.tokenRepo.revokeFamily(record.familyId);
+        await this.audit.recordSafe({
+          userId: record.userId,
+          action: AuditAction.LOGOUT,
+          targetType: AuditTarget.USER,
+          targetId: record.userId,
+          metadata: { familyId: record.familyId },
+        });
       }
     }
   }

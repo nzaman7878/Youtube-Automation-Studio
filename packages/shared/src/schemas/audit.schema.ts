@@ -43,4 +43,16 @@ export const AuditLogEntrySchema = z.object({
   createdAt: z.date(),
 });
 
+export const AuditLogQuerySchema = z.object({
+  action: AuditActionSchema.optional(),
+  targetType: AuditTargetSchema.optional(),
+  targetId: z.string().min(1).optional(),
+  userId: z.string().min(1).optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>;
+export type AuditLogQueryInput = z.infer<typeof AuditLogQuerySchema>;

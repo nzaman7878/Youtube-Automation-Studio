@@ -1,0 +1,124 @@
+import React from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { BookOpen, Menu, Moon, Play, Search, Sun, X, Youtube } from 'lucide-react';
+import { useThemeStore } from '../../stores/theme.store';
+
+export interface TopNavProps {
+  showMobileMenuToggle?: boolean;
+  isMobileMenuOpen?: boolean;
+  onToggleMobileMenu?: () => void;
+  onSearchClick?: () => void;
+}
+
+export const TopNav: React.FC<TopNavProps> = ({
+  showMobileMenuToggle = false,
+  isMobileMenuOpen = false,
+  onToggleMobileMenu,
+  onSearchClick,
+}) => {
+  const location = useLocation();
+  const { theme, toggleTheme } = useThemeStore();
+  const isDocsActive = location.pathname.startsWith('/docs');
+
+  return (
+    <header className="border-b border-studio-border-subtle bg-studio-surface-glass backdrop-blur-md sticky top-0 z-50">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="flex items-center space-x-3">
+          {showMobileMenuToggle && (
+            <button
+              type="button"
+              onClick={onToggleMobileMenu}
+              aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={isMobileMenuOpen}
+              className="lg:hidden p-2 rounded-lg border border-studio-border-subtle bg-studio-surface-1 text-studio-text-secondary hover:text-studio-text-primary hover:border-studio-border-medium transition-colors"
+            >
+              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          )}
+
+          <Link to="/" className="flex items-center space-x-3 group">
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-studio-accent-red to-[#B30006] flex items-center justify-center shadow-glow-red group-hover:scale-105 transition-transform">
+              <Youtube className="w-5 h-5 text-white" />
+            </div>
+            <div className="flex items-center">
+              <span className="text-base sm:text-lg font-bold tracking-tight text-studio-text-primary">
+                YT Automation Studio
+              </span>
+              <span className="hidden sm:inline-block ml-2 text-xs font-mono uppercase px-2 py-0.5 rounded bg-studio-surface-2 text-studio-accent-cyan border border-studio-border-subtle">
+                v1.0 Pro
+              </span>
+            </div>
+          </Link>
+
+          <nav aria-label="Primary" className="hidden md:flex items-center space-x-1 ml-6 pl-6 border-l border-studio-border-subtle">
+            <Link
+              to="/"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                !isDocsActive
+                  ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              Command Center
+            </Link>
+            <Link
+              to="/docs"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isDocsActive
+                  ? 'bg-studio-accent-red/10 text-studio-accent-red border border-studio-border-accent'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Docs</span>
+            </Link>
+          </nav>
+        </div>
+
+        <div className="flex items-center space-x-2 sm:space-x-3">
+          {isDocsActive && (
+            <button
+              type="button"
+              onClick={onSearchClick}
+              aria-label="Search documentation"
+              className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-studio-surface-1 border border-studio-border-subtle hover:border-studio-border-medium text-xs text-studio-text-secondary hover:text-studio-text-primary transition-colors"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Search docs...</span>
+              <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-studio-surface-2 rounded border border-studio-border-subtle">
+                Ctrl K
+              </kbd>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="p-2 rounded-lg bg-studio-surface-1 border border-studio-border-subtle hover:border-studio-border-medium text-studio-text-secondary hover:text-studio-text-primary transition-colors"
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          {!isDocsActive && (
+            <Link
+              to="/docs"
+              className="md:hidden px-3 py-1.5 rounded-lg bg-studio-surface-1 border border-studio-border-subtle text-xs font-medium text-studio-text-secondary hover:text-studio-text-primary"
+            >
+              Docs
+            </Link>
+          )}
+
+          <button
+            type="button"
+            className="hidden sm:flex px-4 py-2 rounded-lg bg-studio-accent-red hover:bg-studio-accent-red-hover text-white text-sm font-semibold tracking-wide transition-all shadow-glow-red hover:scale-[1.02] active:scale-[0.98] items-center space-x-2"
+          >
+            <Play className="w-4 h-4 fill-white" />
+            <span>New Pipeline</span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+};

@@ -2,9 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+:root,
+.dark {
   /* ========================================================================
-   * STUDIO OBSIDIAN DESIGN TOKENS
+   * STUDIO OBSIDIAN DESIGN TOKENS (DEFAULT DARK MODE)
    * ======================================================================== */
   --bg-base: #07090e;
   --bg-surface-1: #0d111a;
@@ -39,6 +40,43 @@
   color-scheme: dark;
 }
 
+.light {
+  /* ========================================================================
+   * STUDIO DAYLIGHT TOKENS (LIGHT MODE FOR DOCS & READING)
+   * ======================================================================== */
+  --bg-base: #f8fafc;
+  --bg-surface-1: #ffffff;
+  --bg-surface-2: #f1f5f9;
+  --bg-surface-glass: rgba(255, 255, 255, 0.82);
+  --bg-overlay: rgba(15, 23, 42, 0.45);
+
+  --accent-primary: #e50914;
+  --accent-primary-hover: #ff2a36;
+  --accent-primary-glow: rgba(229, 9, 20, 0.18);
+  --accent-cyan: #0284c7;
+  --accent-amber: #d97706;
+  --accent-emerald: #059669;
+  --accent-purple: #7c3aed;
+
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-medium: rgba(15, 23, 42, 0.14);
+  --border-highlight: rgba(15, 23, 42, 0.24);
+  --border-accent: rgba(229, 9, 20, 0.35);
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-accent: #e50914;
+
+  --shadow-elevation-1: 0 2px 8px -2px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-elevation-2: 0 8px 24px -4px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-elevation-3: 0 20px 48px -8px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-glow-red: 0 0 20px -4px rgba(229, 9, 20, 0.22);
+  --shadow-glow-cyan: 0 0 20px -4px rgba(2, 132, 199, 0.22);
+
+  color-scheme: light;
+}
+
 body {
   margin: 0;
   background-color: var(--bg-base);
@@ -46,6 +84,7 @@ body {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 /* Glassmorphism Panel Utility */

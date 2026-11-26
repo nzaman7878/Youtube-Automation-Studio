@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 10 / 110 (9.1%)
-- **Current Active Phase:** Section A (Foundation, Phases 1–10) complete. Ready for Section B (Phase 11).
+- **Completed:** 11 / 110 (10.0%)
+- **Current Active Phase:** Phase 11 complete. Ready for Phase 12.
 
 ---
 
@@ -29,7 +29,7 @@
 - [x] ✅ **Phase 10:** Design tokens + Tailwind theme + `DESIGN.md` v1
 
 ### B. Docs Site (11–16)
-- [ ] ⬜ **Phase 11:** Docs page shell + layout
+- [x] ✅ **Phase 11:** Docs page shell + layout
 - [ ] ⬜ **Phase 12:** Markdown renderer, code highlight, mermaid
 - [ ] ⬜ **Phase 13:** Sidebar navigation + routes for all 15 files
 - [ ] ⬜ **Phase 14:** Search, TOC, prev/next, breadcrumbs

@@ -81,3 +81,9 @@ export class TooManyRequestsError extends AppError {
     this.retryAfterSeconds = retryAfterSeconds;
   }
 }
+
+export class TokenDecryptionError extends AppError {
+  constructor(message = 'Failed to decrypt encrypted token payload') {
+    super(message, 500, 'TOKEN_DECRYPTION_FAILED', true);
+  }
+}

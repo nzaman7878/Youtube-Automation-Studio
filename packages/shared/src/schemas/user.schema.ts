@@ -35,6 +35,15 @@ export const UserSchema = z.object({
   updatedAt: z.date(),
 });
 
+export const RegisterUserSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Invalid email address'),
+  name: z.string().trim().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long')
+    .max(128, 'Password cannot exceed 128 characters'),
+});
+
 export const CreateUserSchema = UserSchema.pick({
   email: true,
   name: true,
@@ -49,6 +58,7 @@ export const UpdateUserSchema = UserSchema.pick({
 }).partial();
 
 export type User = z.infer<typeof UserSchema>;
+export type RegisterUserInput = z.infer<typeof RegisterUserSchema>;
 export type CreateUserInput = z.infer<typeof CreateUserSchema>;
 export type UpdateUserInput = z.infer<typeof UpdateUserSchema>;
 export type UserProfile = z.infer<typeof UserProfileSchema>;

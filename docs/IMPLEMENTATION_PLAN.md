@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 16 / 110 (14.5%)
-- **Current Active Phase:** Section B (Docs Site, Phases 11–16) complete. Ready for Section C (Phase 17).
+- **Completed:** 17 / 110 (15.5%)
+- **Current Active Phase:** Phase 17 complete. Ready for Phase 18.
 
 ---
 
@@ -37,7 +37,7 @@
 - [x] ✅ **Phase 16:** Docs nav/link integrity tests
 
 ### C. Auth & Security (17–26)
-- [ ] ⬜ **Phase 17:** User model + registration
+- [x] ✅ **Phase 17:** User model + registration
 - [ ] ⬜ **Phase 18:** Login, JWT, refresh rotation
 - [ ] ⬜ **Phase 19:** Email verification + password reset
 - [ ] ⬜ **Phase 20:** RBAC (owner, admin, editor, viewer)

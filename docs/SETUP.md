@@ -1,8 +1,8 @@
 # Developer Environment & System Setup Guide
 
-**Document Version:** 1.0.0  
+**Document Version:** 1.1.0  
 **Target Audience:** Core Engineers, DevOps, Contributors  
-**Related Documents:** [PRD.md](file:///c:/Projects/Youtube%20Automation%20Studio/docs/PRD.md) · [ARCHITECTURE.md](file:///c:/Projects/Youtube%20Automation%20Studio/docs/ARCHITECTURE.md) · [IMPLEMENTATION_PLAN.md](file:///c:/Projects/Youtube%20Automation%20Studio/docs/IMPLEMENTATION_PLAN.md)
+**Related Documents:** [PRD.md](PRD.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [AUTH_SECURITY.md](AUTH_SECURITY.md) · [INTEGRATIONS.md](INTEGRATIONS.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 
 ---
 
@@ -100,10 +100,11 @@ JWT_ACCESS_SECRET=your_generated_32_character_access_secret
 JWT_REFRESH_SECRET=your_generated_32_character_refresh_secret
 TOKEN_ENCRYPTION_KEY_HEX=your_generated_64_character_hex_key
 
-# Google OAuth 2.0 Credentials
+# Google / YouTube OAuth 2.0 Credentials
 GOOGLE_CLIENT_ID=your_id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your_secret
 GOOGLE_REDIRECT_URI=http://localhost:4000/api/v1/youtube/oauth2/callback
+YOUTUBE_API_KEY=your_youtube_data_api_v3_key
 
 # AI Provider API Keys
 DEFAULT_LLM_PROVIDER=gemini
@@ -114,7 +115,81 @@ ANTHROPIC_API_KEY=your_anthropic_api_key
 
 ---
 
-## 4. Starting Infrastructure via Docker Compose
+## 4. Google Cloud & YouTube OAuth 2.0 Setup Guide
+
+Connecting YouTube channels to a workspace requires configuring an OAuth 2.0 Web Application and enabling the YouTube APIs in **Google Cloud Console**.
+
+### 4.1 Create a Google Cloud Project
+1. Open Google Cloud Console (`console.cloud.google.com`) and sign in with your workspace administrator account.
+2. Open the **Project Selector** dropdown and click **New Project**.
+3. Name the project (for example, `yt-automation-studio-dev` for local development or `yt-automation-studio-prod` for production) and click **Create**.
+4. Confirm the newly created project is selected in the top navigation bar.
+
+### 4.2 Enable Required YouTube APIs
+Navigate to **APIs & Services -> Library** and enable all three API surfaces used by the platform:
+
+| Google API | Required By | Purpose |
+| :--- | :--- | :--- |
+| **YouTube Data API v3** | API & Worker | Channel metadata, playlist sync, resumable uploads, metadata updates, thumbnails, comments |
+| **YouTube Analytics API** | Analytics & AI Agents | Watch time, CTR, impressions, average view duration, audience retention |
+| **YouTube Reporting API** | Agency Reporting | Bulk scheduled CSV channel performance exports |
+
+> [!TIP]
+> Default Google Cloud projects allocate **10,000 quota units/day** for **YouTube Data API v3**, resetting at midnight Pacific Time (`America/Los_Angeles`). See [INTEGRATIONS.md](INTEGRATIONS.md) for YT Automation Studio's 85% quota circuit breaker.
+
+### 4.3 Configure the OAuth Consent Screen
+Navigate to **APIs & Services -> OAuth consent screen**:
+1. Select **User Type**:
+   - Choose **Internal** only if using Google Workspace and all creators belong to the same organization.
+   - Choose **External** for general multi-tenant creator and agency accounts.
+2. Fill in App Information:
+   - **App name:** `YT Automation Studio`
+   - **User support email:** your engineering or support email
+   - **Authorized domains (production):** your root domain hosting the API and web UI
+3. On the **Scopes** step, add the exact four YouTube scopes:
+   - `https://www.googleapis.com/auth/youtube.readonly` — read channel metadata, playlists, and video stats
+   - `https://www.googleapis.com/auth/youtube.upload` — resumable video uploads (`videos.insert`)
+   - `https://www.googleapis.com/auth/youtube.force-ssl` — edit metadata, manage playlists, upload thumbnails, and post approved comment replies
+   - `https://www.googleapis.com/auth/yt-analytics.readonly` — read channel and video analytics metrics
+4. While the app publishing status is **Testing**, add every developer/creator Google email under **Test users**.
+
+> [!WARNING]
+> Google Cloud projects in **Testing** publishing status expire issued OAuth refresh tokens after **7 days**. For long-lived production channel connections (`prompt=consent`, `access_type=offline`), complete Google OAuth App Verification and publish the consent screen to **In production**.
+
+### 4.4 Create OAuth 2.0 Client Credentials
+Navigate to **APIs & Services -> Credentials -> Create Credentials -> OAuth client ID**:
+1. Set **Application type** to **Web application**.
+2. Set **Name** to `YT Automation Studio API`.
+3. Under **Authorized JavaScript origins**, add your frontend web origins:
+   - Development: `http://localhost:3000`
+   - Production: `https://studio.example.com`
+4. Under **Authorized redirect URIs**, add the exact backend callback URL matching `GOOGLE_REDIRECT_URI`:
+   - Development: `http://localhost:4000/api/v1/youtube/oauth2/callback`
+   - Production: `https://api.example.com/api/v1/youtube/oauth2/callback`
+5. Click **Create** and copy the generated credentials into `.env`:
+   - `GOOGLE_CLIENT_ID` -> `Client ID`
+   - `GOOGLE_CLIENT_SECRET` -> `Client secret`
+   - `GOOGLE_REDIRECT_URI` -> exact matching callback URI (no trailing slash mismatch)
+
+### 4.5 Create & Restrict Public Data API Key (`YOUTUBE_API_KEY`)
+1. Under **APIs & Services -> Credentials**, click **Create Credentials -> API key**.
+2. Copy the key to `YOUTUBE_API_KEY` in `.env` (used for unauthenticated public lookups where OAuth channel tokens are unnecessary).
+3. Click **Edit API key -> API restrictions -> Restrict key**, and allow **YouTube Data API v3** only.
+
+### 4.6 OAuth Token Security & Troubleshooting
+All channel OAuth tokens retrieved through the callback are encrypted at rest with **AES-256-GCM** using `TOKEN_ENCRYPTION_KEY_HEX` and never logged (see [AUTH_SECURITY.md](AUTH_SECURITY.md)).
+
+| Error / Symptom | Root Cause | Resolution |
+| :--- | :--- | :--- |
+| `Error 400: redirect_uri_mismatch` | `.env` `GOOGLE_REDIRECT_URI` differs from Console URI | Ensure scheme, host, port, path, and trailing slash match character-for-character |
+| `Error 403: access_denied` (unverified app) | Google account not listed in Testing mode | Add the Google account under **OAuth consent screen -> Test users** |
+| Missing `refresh_token` on callback | Consent already granted earlier without offline consent prompt | Revoke app access at `myaccount.google.com/permissions` or initiate connect with `access_type=offline&prompt=consent` |
+| `invalid_grant` after 7 days | Consent screen still in **Testing** mode | Publish and verify app in Google Cloud Console for long-lived offline refresh tokens |
+| `403 quotaExceeded` | Daily 10,000 unit budget exhausted before PT midnight | Wait for PT midnight reset or request a Google Cloud YouTube quota audit increase |
+
+---
+
+## 5. Starting Infrastructure via Docker Compose
 
 The platform requires MongoDB (replica set `rs0`), Redis (persistent with `noeviction` for BullMQ), and self-hosted n8n:
 
@@ -129,7 +204,7 @@ pnpm run docker:up
 docker compose ps
 ```
 
-### 4.1 Expected Container Topology
+### 5.1 Expected Container Topology
 
 | Container Name | Service | Internal Port | Host Port | Health Check |
 | :--- | :--- | :--- | :--- | :--- |
@@ -140,7 +215,7 @@ docker compose ps
 
 ---
 
-## 5. Development Workflow & Commands
+## 6. Development Workflow & Commands
 
 Run all services concurrently using Turborepo:
 
@@ -154,7 +229,7 @@ pnpm --filter @yt-studio/web dev      # Vite React on http://localhost:3000
 pnpm --filter @yt-studio/worker dev   # BullMQ Worker background daemon
 ```
 
-### 5.1 Verification & Quality Pipeline
+### 6.1 Verification & Quality Pipeline
 Every phase and PR must pass the automated quality gates:
 
 ```bash
@@ -177,7 +252,7 @@ pnpm run build
 
 ---
 
-## 6. Service Port Allocations
+## 7. Service Port Allocations
 
 | Subsystem | Port | URL / Endpoint | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -190,7 +265,7 @@ pnpm run build
 
 ---
 
-## 7. Troubleshooting & Common Pitfalls
+## 8. Troubleshooting & Common Pitfalls
 
 ### Issue A: MongoDB Transaction Failures (`This operation requires a replica set`)
 * **Cause:** The MongoDB instance was started without replica set initialization.

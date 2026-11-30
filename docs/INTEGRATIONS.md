@@ -13,6 +13,7 @@ YT Automation Studio integrates with three Google API surfaces:
 3. **YouTube Reporting API:** Bulk historical CSV reports for multi-channel agency aggregation.
 
 ### 1.1 OAuth Scopes & Token Security
+- See [SETUP.md](SETUP.md) for the step-by-step Google Cloud Console project, consent screen, and OAuth credential provisioning guide.
 - Scopes requested during channel connection (`ConnectChannelSchema`):
   - `https://www.googleapis.com/auth/youtube.readonly`
   - `https://www.googleapis.com/auth/youtube.upload`

@@ -96,3 +96,13 @@ export class OAuthTokenRevokedError extends AppError {
     super(message, 401, 'OAUTH_TOKEN_REVOKED', true, details);
   }
 }
+
+export class YouTubeApiError extends AppError {
+  constructor(
+    message = 'Upstream YouTube API request failed',
+    statusCode = 502,
+    details?: unknown,
+  ) {
+    super(message, statusCode, 'YOUTUBE_API_ERROR', true, details);
+  }
+}

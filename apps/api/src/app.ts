@@ -5,6 +5,8 @@ import { config } from './config.js';
 import { requestIdMiddleware } from './middlewares/request-id.middleware.js';
 import { loggingMiddleware } from './middlewares/logging.middleware.js';
 import { createGlobalApiRateLimiter } from './middlewares/rate-limit.middleware.js';
+import { youTubeClientService } from './services/youtube-client.service.js';
+import { quotaTrackerService } from './services/quota-tracker.service.js';
 import {
   createCorsMiddleware,
   createSecurityHeadersMiddleware,
@@ -24,6 +26,7 @@ export interface CreateAppOptions {
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
+  youTubeClientService.setQuotaHook(quotaTrackerService);
   const app: Express = express();
 
   app.disable('x-powered-by');

@@ -4,6 +4,7 @@ import {
   ListWorkspaceChannelsQuerySchema,
   Permission,
   UpdateChannelSettingsSchema,
+  WorkspaceQuotaConfigSchema,
   YouTubeOAuthCallbackQuerySchema,
   YouTubeOAuthExchangeSchema,
 } from '@yt-studio/shared';
@@ -16,11 +17,13 @@ import {
   youTubeOAuthController,
 } from '../controllers/youtube-oauth.controller.js';
 import { ChannelController, channelController } from '../controllers/channel.controller.js';
+import { QuotaController, quotaController } from '../controllers/quota.controller.js';
 
 export function createYouTubeRouter(
   oauthController: YouTubeOAuthController = youTubeOAuthController,
   workspaceMemberGuard: RequestHandler = requireWorkspaceMember,
   channelsCtrl: ChannelController = channelController,
+  quotaCtrl: QuotaController = quotaController,
 ): Router {
   const router = Router();
 
@@ -96,6 +99,23 @@ export function createYouTubeRouter(
     workspaceMemberGuard,
     requirePermission(Permission.CHANNEL_CONNECT),
     channelsCtrl.disconnect,
+  );
+
+  router.get(
+    '/quota',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.CHANNEL_READ),
+    quotaCtrl.getStatus,
+  );
+
+  router.patch(
+    '/quota/budget',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKSPACE_UPDATE),
+    validateBody(WorkspaceQuotaConfigSchema),
+    quotaCtrl.updateBudget,
   );
 
   return router;

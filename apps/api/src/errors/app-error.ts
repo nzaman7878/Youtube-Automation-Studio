@@ -87,3 +87,12 @@ export class TokenDecryptionError extends AppError {
     super(message, 500, 'TOKEN_DECRYPTION_FAILED', true);
   }
 }
+
+export class OAuthTokenRevokedError extends AppError {
+  constructor(
+    message = 'YouTube OAuth authorization has been revoked or expired; channel reconnection required',
+    details?: unknown,
+  ) {
+    super(message, 401, 'OAUTH_TOKEN_REVOKED', true, details);
+  }
+}

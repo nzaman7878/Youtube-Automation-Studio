@@ -57,6 +57,13 @@ class InMemoryChannelRepository implements IChannelRepository {
     );
   }
 
+  public async findByIdInWorkspaceWithCredentials(
+    workspaceId: string,
+    channelId: string,
+  ): Promise<IChannelDocument | null> {
+    return this.findByIdInWorkspace(workspaceId, channelId);
+  }
+
   public async findByIdWithCredentials(id: string): Promise<IChannelDocument | null> {
     return this.findById(id);
   }
@@ -125,6 +132,31 @@ class InMemoryChannelRepository implements IChannelRepository {
     if (patch.allocatedDailyUnits !== undefined) {
       target.quotaBudget.allocatedDailyUnits = patch.allocatedDailyUnits;
     }
+    return target;
+  }
+
+  public async updateChannelCredentials(
+    workspaceId: string,
+    channelId: string,
+    credentials: IChannelDocument['credentials'],
+    syncStatus: IChannelDocument['syncStatus'] = 'IDLE',
+  ): Promise<IChannelDocument | null> {
+    const target = await this.findByIdInWorkspace(workspaceId, channelId);
+    if (!target) return null;
+    target.credentials = credentials;
+    target.syncStatus = syncStatus;
+    return target;
+  }
+
+  public async markChannelAuthError(
+    workspaceId: string,
+    channelId: string,
+    isActive = false,
+  ): Promise<IChannelDocument | null> {
+    const target = await this.findByIdInWorkspace(workspaceId, channelId);
+    if (!target) return null;
+    target.syncStatus = 'ERROR';
+    target.isActive = isActive;
     return target;
   }
 
@@ -239,6 +271,18 @@ class MockGoogleOAuthClient implements IGoogleOAuthClient {
       expiresInSeconds: 3600,
       scopes: [...YOUTUBE_OAUTH_SCOPES],
     };
+  }
+
+  public async refreshAccessToken(): Promise<GoogleTokenExchangeResponse> {
+    return {
+      accessToken: 'ya29.mock-refreshed-access-token',
+      expiresInSeconds: 3600,
+      scopes: [...YOUTUBE_OAUTH_SCOPES],
+    };
+  }
+
+  public async revokeToken(): Promise<{ revoked: boolean }> {
+    return { revoked: true };
   }
 
   public async fetchAuthorizedChannels(_accessToken: string): Promise<DiscoveredYouTubeChannel[]> {

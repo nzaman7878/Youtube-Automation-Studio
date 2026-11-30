@@ -82,6 +82,14 @@ export function createYouTubeRouter(
     channelsCtrl.setDefault,
   );
 
+  router.post(
+    '/channels/:channelId/refresh-token',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.CHANNEL_CONNECT),
+    channelsCtrl.refreshToken,
+  );
+
   router.delete(
     '/channels/:channelId',
     authenticate,

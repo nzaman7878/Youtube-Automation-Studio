@@ -106,6 +106,28 @@ export class ChannelController {
     }
   };
 
+  public refreshToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.service.refreshChannelToken(
+        authReq.workspaceContext.workspaceId,
+        getRequiredChannelId(req),
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
   public disconnect = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const authReq = req as AuthenticatedRequest;

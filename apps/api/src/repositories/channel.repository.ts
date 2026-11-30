@@ -27,6 +27,10 @@ export interface ChannelSettingsPatch {
 export interface IChannelRepository {
   findById(id: string): Promise<IChannelDocument | null>;
   findByIdInWorkspace(workspaceId: string, channelId: string): Promise<IChannelDocument | null>;
+  findByIdInWorkspaceWithCredentials(
+    workspaceId: string,
+    channelId: string,
+  ): Promise<IChannelDocument | null>;
   findByIdWithCredentials(id: string): Promise<IChannelDocument | null>;
   findByWorkspaceAndYoutubeId(
     workspaceId: string,
@@ -39,6 +43,17 @@ export interface IChannelRepository {
     workspaceId: string,
     channelId: string,
     patch: ChannelSettingsPatch,
+  ): Promise<IChannelDocument | null>;
+  updateChannelCredentials(
+    workspaceId: string,
+    channelId: string,
+    credentials: IChannelCredentials,
+    syncStatus?: ChannelSyncStatus,
+  ): Promise<IChannelDocument | null>;
+  markChannelAuthError(
+    workspaceId: string,
+    channelId: string,
+    isActive?: boolean,
   ): Promise<IChannelDocument | null>;
   setDefaultChannel(workspaceId: string, channelId: string): Promise<IChannelDocument | null>;
   softDeleteChannel(workspaceId: string, channelId: string): Promise<IChannelDocument | null>;
@@ -57,6 +72,16 @@ export class ChannelRepository
     channelId: string,
   ): Promise<IChannelDocument | null> {
     return this.model.findOne({ _id: channelId, workspaceId, isDeleted: false }).exec();
+  }
+
+  public async findByIdInWorkspaceWithCredentials(
+    workspaceId: string,
+    channelId: string,
+  ): Promise<IChannelDocument | null> {
+    return this.model
+      .findOne({ _id: channelId, workspaceId, isDeleted: false })
+      .select('+credentials')
+      .exec();
   }
 
   public async findByIdWithCredentials(id: string): Promise<IChannelDocument | null> {
@@ -140,6 +165,33 @@ export class ChannelRepository
       channel.quotaBudget.allocatedDailyUnits = patch.allocatedDailyUnits;
     }
 
+    return channel.save();
+  }
+
+  public async updateChannelCredentials(
+    workspaceId: string,
+    channelId: string,
+    credentials: IChannelCredentials,
+    syncStatus: ChannelSyncStatus = 'IDLE',
+  ): Promise<IChannelDocument | null> {
+    const channel = await this.findByIdInWorkspaceWithCredentials(workspaceId, channelId);
+    if (!channel) return null;
+
+    channel.credentials = credentials;
+    channel.syncStatus = syncStatus;
+    return channel.save();
+  }
+
+  public async markChannelAuthError(
+    workspaceId: string,
+    channelId: string,
+    isActive = false,
+  ): Promise<IChannelDocument | null> {
+    const channel = await this.findByIdInWorkspace(workspaceId, channelId);
+    if (!channel) return null;
+
+    channel.syncStatus = 'ERROR';
+    channel.isActive = isActive;
     return channel.save();
   }
 

@@ -15,6 +15,10 @@ import {
   type IWorkspaceRepository,
 } from '../repositories/workspace.repository.js';
 import { auditService, type IAuditService } from './audit.service.js';
+import {
+  channelTokenService,
+  type IChannelTokenService,
+} from './channel-token.service.js';
 import { type WorkspaceAuditContext } from './workspace.service.js';
 
 export interface ChannelListResult {
@@ -36,15 +40,18 @@ export class ChannelService {
   private readonly channelRepo: IChannelRepository;
   private readonly workspaceRepo: IWorkspaceRepository;
   private readonly audit: IAuditService;
+  private readonly tokenService: IChannelTokenService;
 
   constructor(
     channelRepo: IChannelRepository = channelRepository,
     workspaceRepo: IWorkspaceRepository = workspaceRepository,
     audit: IAuditService = auditService,
+    tokenService: IChannelTokenService = channelTokenService,
   ) {
     this.channelRepo = channelRepo;
     this.workspaceRepo = workspaceRepo;
     this.audit = audit;
+    this.tokenService = tokenService;
   }
 
   public async listChannels(
@@ -172,11 +179,30 @@ export class ChannelService {
     return updated.toJSON() as Record<string, unknown>;
   }
 
+  public async refreshChannelToken(
+    workspaceId: string,
+    channelId: string,
+    auditMeta: WorkspaceAuditContext = {},
+  ): Promise<{ refreshed: boolean; expiresAt: string }> {
+    const res = await this.tokenService.getValidAccessToken(workspaceId, channelId, {
+      forceRefresh: true,
+      auditMeta,
+    });
+    return {
+      refreshed: res.refreshed,
+      expiresAt: res.expiresAt.toISOString(),
+    };
+  }
+
   public async disconnectChannel(
     workspaceId: string,
     channelId: string,
     auditMeta: WorkspaceAuditContext = {},
-  ): Promise<{ disconnected: boolean; newDefaultChannelId: string | null }> {
+  ): Promise<{
+    disconnected: boolean;
+    newDefaultChannelId: string | null;
+    upstreamRevoked: boolean;
+  }> {
     const target = await this.channelRepo.findByIdInWorkspace(workspaceId, channelId);
     if (!target) {
       throw new NotFoundError('Channel not found in this workspace');
@@ -186,6 +212,7 @@ export class ChannelService {
     const youtubeChannelId = target.youtubeChannelId;
     const title = target.metadata.title;
 
+    const { upstreamRevoked } = await this.tokenService.revokeChannelTokens(workspaceId, channelId);
     await this.channelRepo.softDeleteChannel(workspaceId, channelId);
 
     let newDefaultChannelId: string | null = null;
@@ -215,12 +242,14 @@ export class ChannelService {
       },
       metadata: {
         newDefaultChannelId,
+        upstreamRevoked,
       },
     });
 
     return {
       disconnected: true,
       newDefaultChannelId,
+      upstreamRevoked,
     };
   }
 }

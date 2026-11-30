@@ -1,6 +1,6 @@
 import { YOUTUBE_OAUTH_SCOPES } from '@yt-studio/shared';
 import { config } from '../config.js';
-import { BadRequestError } from '../errors/app-error.js';
+import { BadRequestError, OAuthTokenRevokedError } from '../errors/app-error.js';
 
 export interface GoogleTokenExchangeResponse {
   accessToken: string;
@@ -36,6 +36,12 @@ export interface IGoogleOAuthClient {
     clientId: string;
     clientSecret: string;
   }): Promise<GoogleTokenExchangeResponse>;
+  refreshAccessToken(params: {
+    refreshToken: string;
+    clientId: string;
+    clientSecret: string;
+  }): Promise<GoogleTokenExchangeResponse>;
+  revokeToken(token: string): Promise<{ revoked: boolean }>;
   fetchAuthorizedChannels(accessToken: string): Promise<DiscoveredYouTubeChannel[]>;
 }
 
@@ -101,19 +107,11 @@ export class GoogleOAuthClient implements IGoogleOAuthClient {
     return url.toString();
   }
 
-  public async exchangeAuthorizationCode(params: {
-    code: string;
-    redirectUri: string;
-    clientId: string;
-    clientSecret: string;
-  }): Promise<GoogleTokenExchangeResponse> {
-    const body = new URLSearchParams({
-      code: params.code,
-      client_id: params.clientId,
-      client_secret: params.clientSecret,
-      redirect_uri: params.redirectUri,
-      grant_type: 'authorization_code',
-    });
+  private async postTokenEndpoint(
+    formParams: Record<string, string>,
+    fallbackErrorMessage: string,
+  ): Promise<GoogleTokenExchangeResponse> {
+    const body = new URLSearchParams(formParams);
 
     const response = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
@@ -125,9 +123,13 @@ export class GoogleOAuthClient implements IGoogleOAuthClient {
 
     const json = (await response.json()) as RawGoogleTokenJson;
     if (!response.ok || !json.access_token) {
-      throw new BadRequestError(
-        json.error_description ?? json.error ?? 'Failed to exchange Google OAuth authorization code',
-      );
+      if (json.error === 'invalid_grant') {
+        throw new OAuthTokenRevokedError(
+          json.error_description ?? 'Google OAuth refresh token is invalid or revoked',
+          { oauthError: json.error },
+        );
+      }
+      throw new BadRequestError(json.error_description ?? json.error ?? fallbackErrorMessage);
     }
 
     const scopes =
@@ -141,6 +143,62 @@ export class GoogleOAuthClient implements IGoogleOAuthClient {
       expiresInSeconds: typeof json.expires_in === 'number' ? json.expires_in : 3600,
       scopes,
     };
+  }
+
+  public async exchangeAuthorizationCode(params: {
+    code: string;
+    redirectUri: string;
+    clientId: string;
+    clientSecret: string;
+  }): Promise<GoogleTokenExchangeResponse> {
+    return this.postTokenEndpoint(
+      {
+        code: params.code,
+        client_id: params.clientId,
+        client_secret: params.clientSecret,
+        redirect_uri: params.redirectUri,
+        grant_type: 'authorization_code',
+      },
+      'Failed to exchange Google OAuth authorization code',
+    );
+  }
+
+  public async refreshAccessToken(params: {
+    refreshToken: string;
+    clientId: string;
+    clientSecret: string;
+  }): Promise<GoogleTokenExchangeResponse> {
+    return this.postTokenEndpoint(
+      {
+        refresh_token: params.refreshToken,
+        client_id: params.clientId,
+        client_secret: params.clientSecret,
+        grant_type: 'refresh_token',
+      },
+      'Failed to refresh Google OAuth access token',
+    );
+  }
+
+  public async revokeToken(token: string): Promise<{ revoked: boolean }> {
+    const response = await fetch('https://oauth2.googleapis.com/revoke', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ token }).toString(),
+    });
+
+    if (response.ok) {
+      return { revoked: true };
+    }
+
+    const json = (await response.json().catch(() => ({}))) as RawGoogleTokenJson;
+    if (json.error === 'invalid_token') {
+      // Upstream token was already revoked or expired; safe to treat as revoked
+      return { revoked: true };
+    }
+
+    return { revoked: false };
   }
 
   public async fetchAuthorizedChannels(accessToken: string): Promise<DiscoveredYouTubeChannel[]> {

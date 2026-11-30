@@ -33,6 +33,7 @@ import {
 } from '../services/google-oauth.client.js';
 import { YouTubeOAuthService } from '../services/youtube-oauth.service.js';
 import { ChannelService } from '../services/channel.service.js';
+import { ChannelTokenService } from '../services/channel-token.service.js';
 import { YouTubeOAuthController } from '../controllers/youtube-oauth.controller.js';
 import { ChannelController } from '../controllers/channel.controller.js';
 import { createYouTubeRouter } from '../routes/youtube.routes.js';
@@ -59,6 +60,13 @@ class InMemoryChannelRepository implements IChannelRepository {
         (c) => String(c._id) === channelId && c.workspaceId === workspaceId && !c.isDeleted,
       ) ?? null
     );
+  }
+
+  public async findByIdInWorkspaceWithCredentials(
+    workspaceId: string,
+    channelId: string,
+  ): Promise<IChannelDocument | null> {
+    return this.findByIdInWorkspace(workspaceId, channelId);
   }
 
   public async findByIdWithCredentials(id: string): Promise<IChannelDocument | null> {
@@ -126,6 +134,31 @@ class InMemoryChannelRepository implements IChannelRepository {
     if (patch.allocatedDailyUnits !== undefined) {
       target.quotaBudget.allocatedDailyUnits = patch.allocatedDailyUnits;
     }
+    return target;
+  }
+
+  public async updateChannelCredentials(
+    workspaceId: string,
+    channelId: string,
+    credentials: IChannelDocument['credentials'],
+    syncStatus: IChannelDocument['syncStatus'] = 'IDLE',
+  ): Promise<IChannelDocument | null> {
+    const target = await this.findByIdInWorkspace(workspaceId, channelId);
+    if (!target) return null;
+    target.credentials = credentials;
+    target.syncStatus = syncStatus;
+    return target;
+  }
+
+  public async markChannelAuthError(
+    workspaceId: string,
+    channelId: string,
+    isActive = false,
+  ): Promise<IChannelDocument | null> {
+    const target = await this.findByIdInWorkspace(workspaceId, channelId);
+    if (!target) return null;
+    target.syncStatus = 'ERROR';
+    target.isActive = isActive;
     return target;
   }
 
@@ -236,6 +269,18 @@ class SequenceGoogleOAuthClient implements IGoogleOAuthClient {
     };
   }
 
+  public async refreshAccessToken(): Promise<GoogleTokenExchangeResponse> {
+    return {
+      accessToken: 'ya29.refreshed',
+      expiresInSeconds: 3600,
+      scopes: [...YOUTUBE_OAUTH_SCOPES],
+    };
+  }
+
+  public async revokeToken(): Promise<{ revoked: boolean }> {
+    return { revoked: true };
+  }
+
   public async fetchAuthorizedChannels(accessToken: string): Promise<DiscoveredYouTubeChannel[]> {
     const code = accessToken.replace('ya29.', '');
     const channel = this.channelsByCode.get(code);
@@ -303,7 +348,18 @@ describe('Phase 29: Multi-Channel Management per Workspace', () => {
       wsRepo,
     );
 
-    const chService = new ChannelService(channelRepo, wsRepo, auditService);
+    const tokenService = new ChannelTokenService(
+      channelRepo,
+      oauthClient,
+      encryption,
+      auditService,
+      {
+        clientId: 'client-id',
+        clientSecret: 'client-secret',
+        redirectUri: 'http://localhost:4000/api/v1/youtube/oauth2/callback',
+      },
+    );
+    const chService = new ChannelService(channelRepo, wsRepo, auditService, tokenService);
 
     const adminUser = 'usr-admin-1';
     const viewerUser = 'usr-viewer-2';

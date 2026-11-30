@@ -2,6 +2,13 @@ import { z } from 'zod';
 
 export const YOUTUBE_CHANNEL_ID_REGEX = /^UC[a-zA-Z0-9_-]{22}$/;
 
+export const YOUTUBE_OAUTH_SCOPES = [
+  'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/youtube.upload',
+  'https://www.googleapis.com/auth/youtube.force-ssl',
+  'https://www.googleapis.com/auth/yt-analytics.readonly',
+] as const;
+
 export const EncryptedTokenSchema = z.object({
   iv: z.string().min(16),
   ciphertext: z.string().min(1),
@@ -53,8 +60,27 @@ export const ConnectChannelSchema = z.object({
   redirectUri: z.string().url(),
 });
 
+export const InitiateYouTubeOAuthSchema = z.object({
+  redirectUri: z.string().url().optional(),
+});
+
+export const YouTubeOAuthCallbackQuerySchema = z.object({
+  code: z.string().min(1).optional(),
+  state: z.string().min(1).optional(),
+  error: z.string().min(1).optional(),
+  error_description: z.string().optional(),
+});
+
+export const YouTubeOAuthExchangeSchema = z.object({
+  code: z.string().min(1),
+  state: z.string().min(1),
+});
+
 export type Channel = z.infer<typeof ChannelSchema>;
 export type ChannelMetadata = z.infer<typeof ChannelMetadataSchema>;
 export type ChannelQuotaBudget = z.infer<typeof ChannelQuotaBudgetSchema>;
 export type EncryptedToken = z.infer<typeof EncryptedTokenSchema>;
 export type ConnectChannelInput = z.infer<typeof ConnectChannelSchema>;
+export type InitiateYouTubeOAuthInput = z.infer<typeof InitiateYouTubeOAuthSchema>;
+export type YouTubeOAuthCallbackQuery = z.infer<typeof YouTubeOAuthCallbackQuerySchema>;
+export type YouTubeOAuthExchangeInput = z.infer<typeof YouTubeOAuthExchangeSchema>;

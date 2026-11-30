@@ -20,12 +20,18 @@ export function createRequireWorkspaceMember(
 
       const paramId = req.params['workspaceId'];
       const headerId = req.headers['x-workspace-id'];
+      const bodyId =
+        req.body && typeof req.body === 'object'
+          ? (req.body as Record<string, unknown>)['workspaceId']
+          : undefined;
       const workspaceId =
         typeof paramId === 'string' && paramId.trim()
           ? paramId.trim()
           : typeof headerId === 'string' && headerId.trim()
             ? headerId.trim()
-            : '';
+            : typeof bodyId === 'string' && bodyId.trim()
+              ? bodyId.trim()
+              : '';
 
       if (!workspaceId) {
         throw new BadRequestError('Workspace ID is required');

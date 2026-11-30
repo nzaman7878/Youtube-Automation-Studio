@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 27 / 110 (24.5%)
-- **Current Active Phase:** Phase 27 complete. Ready for Phase 28.
+- **Completed:** 28 / 110 (25.5%)
+- **Current Active Phase:** Phase 28 complete. Ready for Phase 29.
 
 ---
 
@@ -50,7 +50,7 @@
 
 ### D. YouTube Integration (27–40)
 - [x] ✅ **Phase 27:** Google Cloud/OAuth setup guide
-- [ ] ⬜ **Phase 28:** OAuth connect flow for channels
+- [x] ✅ **Phase 28:** OAuth connect flow for channels
 - [ ] ⬜ **Phase 29:** Multi-channel management per workspace
 - [ ] ⬜ **Phase 30:** Token refresh + revocation handling
 - [ ] ⬜ **Phase 31:** YouTube client wrapper with retries

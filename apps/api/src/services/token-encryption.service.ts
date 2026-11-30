@@ -86,7 +86,9 @@ export class TokenEncryptionService implements ITokenEncryptionService {
 
   public decrypt(payload: EncryptedToken, aad?: string): string {
     const parsed = EncryptedTokenSchema.safeParse({
-      ...payload,
+      iv: payload.iv,
+      ciphertext: payload.ciphertext,
+      tag: payload.tag,
       encryptedAt:
         payload.encryptedAt instanceof Date
           ? payload.encryptedAt

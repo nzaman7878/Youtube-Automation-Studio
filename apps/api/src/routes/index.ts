@@ -2,6 +2,7 @@ import { Router } from 'express';
 import healthRoutes from './health.routes.js';
 import authRoutes from './auth.routes.js';
 import workspaceRoutes from './workspace.routes.js';
+import youtubeRoutes from './youtube.routes.js';
 import { config } from '../config.js';
 import { BadRequestError, QuotaExceededError } from '../errors/app-error.js';
 import { z } from 'zod';
@@ -11,6 +12,7 @@ const router = Router();
 router.use('/health', healthRoutes);
 router.use('/auth', authRoutes);
 router.use('/workspaces', workspaceRoutes);
+router.use('/youtube', youtubeRoutes);
 
 // Test routes enabled exclusively in test environment for error middleware verification
 if (config.NODE_ENV === 'test') {

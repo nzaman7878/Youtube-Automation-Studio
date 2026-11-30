@@ -141,6 +141,9 @@ class InMemoryChannelRepository implements IChannelRepository {
   public async markChannelAuthError(): Promise<IChannelDocument | null> {
     return null;
   }
+  public async updateSyncState(): Promise<IChannelDocument | null> {
+    return null;
+  }
   public async setDefaultChannel(): Promise<IChannelDocument | null> {
     return null;
   }

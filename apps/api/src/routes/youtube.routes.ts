@@ -1,8 +1,10 @@
 import { Router, type RequestHandler } from 'express';
 import {
   InitiateYouTubeOAuthSchema,
+  ListUploadsPlaylistQuerySchema,
   ListWorkspaceChannelsQuerySchema,
   Permission,
+  SyncChannelRequestSchema,
   UpdateChannelSettingsSchema,
   WorkspaceQuotaConfigSchema,
   YouTubeOAuthCallbackQuerySchema,
@@ -51,6 +53,15 @@ export function createYouTubeRouter(
     oauthController.callbackExchange,
   );
 
+  router.post(
+    '/channels/sync-all',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(SyncChannelRequestSchema),
+    channelsCtrl.syncAll,
+  );
+
   router.get(
     '/channels',
     authenticate,
@@ -66,6 +77,24 @@ export function createYouTubeRouter(
     workspaceMemberGuard,
     requirePermission(Permission.CHANNEL_READ),
     channelsCtrl.getOne,
+  );
+
+  router.get(
+    '/channels/:channelId/uploads',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.CHANNEL_READ),
+    validateQuery(ListUploadsPlaylistQuerySchema),
+    channelsCtrl.listUploads,
+  );
+
+  router.post(
+    '/channels/:channelId/sync',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(SyncChannelRequestSchema),
+    channelsCtrl.syncChannel,
   );
 
   router.patch(

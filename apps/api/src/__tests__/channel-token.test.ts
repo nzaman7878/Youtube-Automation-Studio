@@ -147,6 +147,10 @@ class InMemoryChannelRepository implements IChannelRepository {
     return target;
   }
 
+  public async updateSyncState(): Promise<IChannelDocument | null> {
+    return null;
+  }
+
   public async setDefaultChannel(
     workspaceId: string,
     channelId: string,

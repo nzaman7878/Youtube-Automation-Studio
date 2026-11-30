@@ -110,6 +110,18 @@ export const ListWorkspaceChannelsQuerySchema = z.object({
     .transform((v) => v === 'true'),
 });
 
+export const SyncChannelRequestSchema = z.object({
+  includeUploads: z.boolean().default(true),
+  maxPages: z.number().int().min(1).max(20).default(5),
+  maxResults: z.number().int().min(1).max(50).default(50),
+  pageToken: z.string().min(1).optional(),
+});
+
+export const ListUploadsPlaylistQuerySchema = z.object({
+  maxResults: z.coerce.number().int().min(1).max(50).default(25),
+  pageToken: z.string().min(1).optional(),
+});
+
 export type Channel = z.infer<typeof ChannelSchema>;
 export type ChannelMetadata = z.infer<typeof ChannelMetadataSchema>;
 export type ChannelQuotaBudget = z.infer<typeof ChannelQuotaBudgetSchema>;
@@ -120,3 +132,5 @@ export type YouTubeOAuthCallbackQuery = z.infer<typeof YouTubeOAuthCallbackQuery
 export type YouTubeOAuthExchangeInput = z.infer<typeof YouTubeOAuthExchangeSchema>;
 export type UpdateChannelSettingsInput = z.infer<typeof UpdateChannelSettingsSchema>;
 export type ListWorkspaceChannelsQuery = z.infer<typeof ListWorkspaceChannelsQuerySchema>;
+export type SyncChannelInput = z.infer<typeof SyncChannelRequestSchema>;
+export type ListUploadsPlaylistQuery = z.infer<typeof ListUploadsPlaylistQuerySchema>;

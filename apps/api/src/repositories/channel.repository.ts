@@ -24,6 +24,13 @@ export interface ChannelSettingsPatch {
   allocatedDailyUnits?: number;
 }
 
+export interface ChannelSyncStatePatch {
+  syncStatus: ChannelSyncStatus;
+  lastSyncedAt?: Date;
+  uploadsPlaylistId?: string;
+  metadata?: ChannelMetadata;
+}
+
 export interface IChannelRepository {
   findById(id: string): Promise<IChannelDocument | null>;
   findByIdInWorkspace(workspaceId: string, channelId: string): Promise<IChannelDocument | null>;
@@ -54,6 +61,11 @@ export interface IChannelRepository {
     workspaceId: string,
     channelId: string,
     isActive?: boolean,
+  ): Promise<IChannelDocument | null>;
+  updateSyncState(
+    workspaceId: string,
+    channelId: string,
+    patch: ChannelSyncStatePatch,
   ): Promise<IChannelDocument | null>;
   setDefaultChannel(workspaceId: string, channelId: string): Promise<IChannelDocument | null>;
   softDeleteChannel(workspaceId: string, channelId: string): Promise<IChannelDocument | null>;
@@ -192,6 +204,25 @@ export class ChannelRepository
 
     channel.syncStatus = 'ERROR';
     channel.isActive = isActive;
+    return channel.save();
+  }
+
+  public async updateSyncState(
+    workspaceId: string,
+    channelId: string,
+    patch: ChannelSyncStatePatch,
+  ): Promise<IChannelDocument | null> {
+    const channel = await this.findByIdInWorkspace(workspaceId, channelId);
+    if (!channel) return null;
+
+    channel.syncStatus = patch.syncStatus;
+    if (patch.lastSyncedAt !== undefined) channel.lastSyncedAt = patch.lastSyncedAt;
+    if (patch.uploadsPlaylistId !== undefined) {
+      channel.uploadsPlaylistId = patch.uploadsPlaylistId;
+    }
+    if (patch.metadata !== undefined) {
+      channel.metadata = patch.metadata;
+    }
     return channel.save();
   }
 

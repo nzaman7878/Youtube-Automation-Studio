@@ -11,6 +11,7 @@ import {
 import { ChannelModel, type IChannelDocument } from '../models/channel.model.js';
 import {
   type ChannelSettingsPatch,
+  type ChannelSyncStatePatch,
   type IChannelRepository,
   type UpsertConnectedChannelRecord,
 } from '../repositories/channel.repository.js';
@@ -157,6 +158,20 @@ class InMemoryChannelRepository implements IChannelRepository {
     if (!target) return null;
     target.syncStatus = 'ERROR';
     target.isActive = isActive;
+    return target;
+  }
+
+  public async updateSyncState(
+    workspaceId: string,
+    channelId: string,
+    patch: ChannelSyncStatePatch,
+  ): Promise<IChannelDocument | null> {
+    const target = await this.findByIdInWorkspace(workspaceId, channelId);
+    if (!target) return null;
+    target.syncStatus = patch.syncStatus;
+    if (patch.lastSyncedAt !== undefined) target.lastSyncedAt = patch.lastSyncedAt;
+    if (patch.uploadsPlaylistId !== undefined) target.uploadsPlaylistId = patch.uploadsPlaylistId;
+    if (patch.metadata !== undefined) target.metadata = patch.metadata;
     return target;
   }
 

@@ -30,6 +30,7 @@ export interface IChannelDocument extends Document, SoftDeleteDocument {
   syncStatus: ChannelSyncStatus;
   lastSyncedAt?: Date;
   isActive: boolean;
+  isDefault: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -120,6 +121,10 @@ const ChannelSchema = new Schema<IChannelDocument>(
     isActive: {
       type: Boolean,
       default: true,
+    },
+    isDefault: {
+      type: Boolean,
+      default: false,
     },
   },
   {

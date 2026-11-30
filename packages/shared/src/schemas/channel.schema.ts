@@ -1,6 +1,18 @@
 import { z } from 'zod';
+import { SubscriptionTier } from './workspace.schema.js';
 
 export const YOUTUBE_CHANNEL_ID_REGEX = /^UC[a-zA-Z0-9_-]{22}$/;
+
+export const WORKSPACE_TIER_CHANNEL_LIMITS: Readonly<Record<SubscriptionTier, number>> = {
+  [SubscriptionTier.STARTER]: 1,
+  [SubscriptionTier.PRO]: 5,
+  [SubscriptionTier.AGENCY]: 25,
+  [SubscriptionTier.ENTERPRISE]: 100,
+};
+
+export function getWorkspaceChannelLimit(tier: SubscriptionTier): number {
+  return WORKSPACE_TIER_CHANNEL_LIMITS[tier] ?? 1;
+}
 
 export const YOUTUBE_OAUTH_SCOPES = [
   'https://www.googleapis.com/auth/youtube.readonly',
@@ -49,6 +61,7 @@ export const ChannelSchema = z.object({
   syncStatus: z.enum(['SYNCING', 'IDLE', 'ERROR']).default('IDLE'),
   lastSyncedAt: z.date().optional(),
   isActive: z.boolean().default(true),
+  isDefault: z.boolean().default(false),
   isDeleted: z.boolean().default(false),
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -76,6 +89,27 @@ export const YouTubeOAuthExchangeSchema = z.object({
   state: z.string().min(1),
 });
 
+export const UpdateChannelSettingsSchema = z
+  .object({
+    isActive: z.boolean().optional(),
+    defaultLanguage: z.string().trim().min(2).max(12).optional(),
+    allocatedDailyUnits: z.number().int().min(100).max(1_000_000).optional(),
+  })
+  .refine(
+    (data) =>
+      data.isActive !== undefined ||
+      data.defaultLanguage !== undefined ||
+      data.allocatedDailyUnits !== undefined,
+    { message: 'At least one channel setting field must be provided' },
+  );
+
+export const ListWorkspaceChannelsQuerySchema = z.object({
+  includeInactive: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+});
+
 export type Channel = z.infer<typeof ChannelSchema>;
 export type ChannelMetadata = z.infer<typeof ChannelMetadataSchema>;
 export type ChannelQuotaBudget = z.infer<typeof ChannelQuotaBudgetSchema>;
@@ -84,3 +118,5 @@ export type ConnectChannelInput = z.infer<typeof ConnectChannelSchema>;
 export type InitiateYouTubeOAuthInput = z.infer<typeof InitiateYouTubeOAuthSchema>;
 export type YouTubeOAuthCallbackQuery = z.infer<typeof YouTubeOAuthCallbackQuerySchema>;
 export type YouTubeOAuthExchangeInput = z.infer<typeof YouTubeOAuthExchangeSchema>;
+export type UpdateChannelSettingsInput = z.infer<typeof UpdateChannelSettingsSchema>;
+export type ListWorkspaceChannelsQuery = z.infer<typeof ListWorkspaceChannelsQuerySchema>;

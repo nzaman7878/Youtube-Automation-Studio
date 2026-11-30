@@ -1,11 +1,22 @@
 import crypto from 'node:crypto';
-import { AuditAction, AuditTarget, YOUTUBE_OAUTH_SCOPES } from '@yt-studio/shared';
+import mongoose from 'mongoose';
+import {
+  AuditAction,
+  AuditTarget,
+  YOUTUBE_OAUTH_SCOPES,
+  getWorkspaceChannelLimit,
+} from '@yt-studio/shared';
 import { config } from '../config.js';
-import { BadRequestError, ForbiddenError } from '../errors/app-error.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/app-error.js';
 import {
   channelRepository,
   type IChannelRepository,
 } from '../repositories/channel.repository.js';
+import {
+  WorkspaceRepository,
+  workspaceRepository,
+  type IWorkspaceRepository,
+} from '../repositories/workspace.repository.js';
 import { auditService, type IAuditService } from './audit.service.js';
 import {
   googleOAuthClient,
@@ -79,6 +90,7 @@ export class YouTubeOAuthService {
   private readonly storeProvider: () => IRateLimitStore;
   private readonly stateSecret: string;
   private readonly oauthSettingsProvider: () => OAuthClientSettings;
+  private readonly workspaceRepo: IWorkspaceRepository;
 
   constructor(
     channelRepo: IChannelRepository = channelRepository,
@@ -88,6 +100,7 @@ export class YouTubeOAuthService {
     storeOrProvider: IRateLimitStore | (() => IRateLimitStore) = getDefaultRateLimitStore,
     stateSecret: string = config.JWT_ACCESS_SECRET,
     oauthSettings?: OAuthClientSettings,
+    workspaceRepo: IWorkspaceRepository = workspaceRepository,
   ) {
     this.channelRepo = channelRepo;
     this.oauthClient = oauthClient;
@@ -99,6 +112,7 @@ export class YouTubeOAuthService {
     this.oauthSettingsProvider = oauthSettings
       ? () => oauthSettings
       : resolveGoogleOAuthClientConfig;
+    this.workspaceRepo = workspaceRepo;
   }
 
   private requireOAuthSettings(): { clientId: string; clientSecret: string; redirectUri: string } {
@@ -257,6 +271,40 @@ export class YouTubeOAuthService {
       true,
     );
 
+    const workspaceChannels = await this.channelRepo.listByWorkspace(
+      statePayload.workspaceId,
+      true,
+    );
+
+    if (!existing) {
+      const canQueryWorkspace =
+        !(this.workspaceRepo instanceof WorkspaceRepository) ||
+        mongoose.connection.readyState === 1;
+
+      if (canQueryWorkspace) {
+        const workspace = await this.workspaceRepo.findById(statePayload.workspaceId);
+        if (!workspace) {
+          throw new NotFoundError('Workspace not found');
+        }
+        const tierLimit = getWorkspaceChannelLimit(workspace.tier);
+        if (workspaceChannels.length >= tierLimit) {
+          throw new ForbiddenError(
+            `Workspace tier '${workspace.tier}' allows at most ${tierLimit} connected channel(s)`,
+            {
+              tier: workspace.tier,
+              limit: tierLimit,
+              currentCount: workspaceChannels.length,
+            },
+            'CHANNEL_LIMIT_REACHED',
+          );
+        }
+      }
+    }
+
+    const shouldBeDefault = existing
+      ? existing.isDefault
+      : workspaceChannels.every((ch) => !ch.isDefault);
+
     const aadContext = `ws:${statePayload.workspaceId}:ch:${primaryChannel.youtubeChannelId}`;
     const accessTokenEncrypted = this.encryption.encrypt(tokens.accessToken, `${aadContext}:access`);
 
@@ -299,6 +347,7 @@ export class YouTubeOAuthService {
         scopes: tokens.scopes,
       },
       syncStatus: 'IDLE',
+      isDefault: shouldBeDefault,
     });
 
     const dto = savedChannel.toJSON() as Record<string, unknown>;

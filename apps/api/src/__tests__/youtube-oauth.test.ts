@@ -10,6 +10,7 @@ import {
 } from '@yt-studio/shared';
 import { ChannelModel, type IChannelDocument } from '../models/channel.model.js';
 import {
+  type ChannelSettingsPatch,
   type IChannelRepository,
   type UpsertConnectedChannelRecord,
 } from '../repositories/channel.repository.js';
@@ -45,6 +46,17 @@ class InMemoryChannelRepository implements IChannelRepository {
     return this.channels.find((c) => String(c._id) === id && !c.isDeleted) ?? null;
   }
 
+  public async findByIdInWorkspace(
+    workspaceId: string,
+    channelId: string,
+  ): Promise<IChannelDocument | null> {
+    return (
+      this.channels.find(
+        (c) => String(c._id) === channelId && c.workspaceId === workspaceId && !c.isDeleted,
+      ) ?? null
+    );
+  }
+
   public async findByIdWithCredentials(id: string): Promise<IChannelDocument | null> {
     return this.findById(id);
   }
@@ -63,8 +75,13 @@ class InMemoryChannelRepository implements IChannelRepository {
     );
   }
 
-  public async listByWorkspace(workspaceId: string): Promise<IChannelDocument[]> {
-    return this.channels.filter((c) => c.workspaceId === workspaceId && !c.isDeleted);
+  public async listByWorkspace(
+    workspaceId: string,
+    includeInactive = true,
+  ): Promise<IChannelDocument[]> {
+    return this.channels.filter(
+      (c) => c.workspaceId === workspaceId && !c.isDeleted && (includeInactive || c.isActive),
+    );
   }
 
   public async upsertConnectedChannel(
@@ -81,6 +98,7 @@ class InMemoryChannelRepository implements IChannelRepository {
       existing.isActive = true;
       existing.syncStatus = data.syncStatus ?? 'IDLE';
       existing.lastSyncedAt = new Date();
+      if (data.isDefault !== undefined) existing.isDefault = data.isDefault;
       return existing;
     }
 
@@ -89,9 +107,50 @@ class InMemoryChannelRepository implements IChannelRepository {
       syncStatus: data.syncStatus ?? 'IDLE',
       lastSyncedAt: new Date(),
       isActive: true,
+      isDefault: data.isDefault ?? false,
     });
     this.channels.push(doc);
     return doc;
+  }
+
+  public async updateChannelSettings(
+    workspaceId: string,
+    channelId: string,
+    patch: ChannelSettingsPatch,
+  ): Promise<IChannelDocument | null> {
+    const target = await this.findByIdInWorkspace(workspaceId, channelId);
+    if (!target) return null;
+    if (patch.isActive !== undefined) target.isActive = patch.isActive;
+    if (patch.defaultLanguage !== undefined) target.metadata.defaultLanguage = patch.defaultLanguage;
+    if (patch.allocatedDailyUnits !== undefined) {
+      target.quotaBudget.allocatedDailyUnits = patch.allocatedDailyUnits;
+    }
+    return target;
+  }
+
+  public async setDefaultChannel(
+    workspaceId: string,
+    channelId: string,
+  ): Promise<IChannelDocument | null> {
+    const target = await this.findByIdInWorkspace(workspaceId, channelId);
+    if (!target) return null;
+    for (const ch of this.channels) {
+      if (ch.workspaceId === workspaceId && !ch.isDeleted) ch.isDefault = false;
+    }
+    target.isDefault = true;
+    return target;
+  }
+
+  public async softDeleteChannel(
+    workspaceId: string,
+    channelId: string,
+  ): Promise<IChannelDocument | null> {
+    const target = await this.findByIdInWorkspace(workspaceId, channelId);
+    if (!target) return null;
+    target.isActive = false;
+    target.isDefault = false;
+    target.isDeleted = true;
+    return target;
   }
 }
 
@@ -233,6 +292,7 @@ describe('Phase 28: YouTube OAuth 2.0 Channel Connect Flow', () => {
         clientSecret: 'test-client-secret',
         redirectUri: 'http://localhost:4000/api/v1/youtube/oauth2/callback',
       },
+      wsRepo,
     );
 
     const adminUserId = 'usr-admin-1';

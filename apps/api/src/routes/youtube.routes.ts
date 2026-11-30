@@ -1,7 +1,9 @@
 import { Router, type RequestHandler } from 'express';
 import {
   InitiateYouTubeOAuthSchema,
+  ListWorkspaceChannelsQuerySchema,
   Permission,
+  UpdateChannelSettingsSchema,
   YouTubeOAuthCallbackQuerySchema,
   YouTubeOAuthExchangeSchema,
 } from '@yt-studio/shared';
@@ -13,10 +15,12 @@ import {
   YouTubeOAuthController,
   youTubeOAuthController,
 } from '../controllers/youtube-oauth.controller.js';
+import { ChannelController, channelController } from '../controllers/channel.controller.js';
 
 export function createYouTubeRouter(
   oauthController: YouTubeOAuthController = youTubeOAuthController,
   workspaceMemberGuard: RequestHandler = requireWorkspaceMember,
+  channelsCtrl: ChannelController = channelController,
 ): Router {
   const router = Router();
 
@@ -42,6 +46,48 @@ export function createYouTubeRouter(
     requirePermission(Permission.CHANNEL_CONNECT),
     validateBody(YouTubeOAuthExchangeSchema),
     oauthController.callbackExchange,
+  );
+
+  router.get(
+    '/channels',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.CHANNEL_READ),
+    validateQuery(ListWorkspaceChannelsQuerySchema),
+    channelsCtrl.list,
+  );
+
+  router.get(
+    '/channels/:channelId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.CHANNEL_READ),
+    channelsCtrl.getOne,
+  );
+
+  router.patch(
+    '/channels/:channelId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.CHANNEL_CONNECT),
+    validateBody(UpdateChannelSettingsSchema),
+    channelsCtrl.update,
+  );
+
+  router.post(
+    '/channels/:channelId/default',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.CHANNEL_CONNECT),
+    channelsCtrl.setDefault,
+  );
+
+  router.delete(
+    '/channels/:channelId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.CHANNEL_CONNECT),
+    channelsCtrl.disconnect,
   );
 
   return router;

@@ -1,11 +1,15 @@
 import express, { Router, type RequestHandler } from 'express';
 import {
+  DispatchDueSchedulesRequestSchema,
   GetVideoQuerySchema,
   InitiateResumableUploadRequestSchema,
+  ListScheduledVideosQuerySchema,
   ListVideoCategoriesQuerySchema,
   ListVideosQuerySchema,
   PatchVideoMetadataRequestSchema,
   Permission,
+  PublishVideoNowRequestSchema,
+  ScheduleVideoPublishRequestSchema,
   SyncVideosRequestSchema,
   UploadChunkQuerySchema,
 } from '@yt-studio/shared';
@@ -37,6 +41,24 @@ export function createVideoRouter(
     requirePermission(Permission.VIDEO_READ),
     validateQuery(ListVideoCategoriesQuerySchema),
     controller.listCategories,
+  );
+
+  router.get(
+    '/scheduled',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_READ),
+    validateQuery(ListScheduledVideosQuerySchema),
+    controller.listScheduled,
+  );
+
+  router.post(
+    '/schedule/dispatch',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_PUBLISH),
+    validateBody(DispatchDueSchedulesRequestSchema),
+    controller.dispatchDueSchedules,
   );
 
   router.get(
@@ -103,6 +125,32 @@ export function createVideoRouter(
       limit: '3mb',
     }),
     controller.uploadThumbnail,
+  );
+
+  router.post(
+    '/:videoId/schedule',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_PUBLISH),
+    validateBody(ScheduleVideoPublishRequestSchema),
+    controller.schedulePublish,
+  );
+
+  router.delete(
+    '/:videoId/schedule',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_PUBLISH),
+    controller.cancelSchedule,
+  );
+
+  router.post(
+    '/:videoId/publish',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_PUBLISH),
+    validateBody(PublishVideoNowRequestSchema),
+    controller.publishNow,
   );
 
   return router;

@@ -1,10 +1,14 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import {
+  type DispatchDueSchedulesInput,
   type GetVideoQueryInput,
   type InitiateResumableUploadInput,
+  type ListScheduledVideosQueryInput,
   type ListVideoCategoriesQueryInput,
   type ListVideosQueryInput,
   type PatchVideoMetadataInput,
+  type PublishVideoNowInput,
+  type ScheduleVideoPublishInput,
   type SyncVideosRequestInput,
   type UploadChunkQueryInput,
   UploadThumbnailJsonSchema,
@@ -26,6 +30,10 @@ import {
   videoThumbnailService,
   type VideoThumbnailService,
 } from '../services/video-thumbnail.service.js';
+import {
+  videoPublishService,
+  type VideoPublishService,
+} from '../services/video-publish.service.js';
 import { sendCreated, sendSuccess } from '../utils/response.js';
 
 function getRequiredVideoId(req: Request): string {
@@ -41,17 +49,20 @@ export class VideoController {
   private readonly uploadService: VideoUploadService;
   private readonly metadataService: VideoMetadataService;
   private readonly thumbnailService: VideoThumbnailService;
+  private readonly publishService: VideoPublishService;
 
   constructor(
     syncService: VideoSyncService = videoSyncService,
     uploadService: VideoUploadService = videoUploadService,
     metadataService: VideoMetadataService = videoMetadataService,
     thumbnailService: VideoThumbnailService = videoThumbnailService,
+    publishService: VideoPublishService = videoPublishService,
   ) {
     this.syncService = syncService;
     this.uploadService = uploadService;
     this.metadataService = metadataService;
     this.thumbnailService = thumbnailService;
+    this.publishService = publishService;
   }
 
   public sync = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -332,6 +343,144 @@ export class VideoController {
           thumbnailStorageKey,
           syncToYouTube,
         },
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public schedulePublish = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.publishService.schedulePublish(
+        authReq.workspaceContext.workspaceId,
+        getRequiredVideoId(req),
+        req.body as ScheduleVideoPublishInput,
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public publishNow = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.publishService.publishNow(
+        authReq.workspaceContext.workspaceId,
+        getRequiredVideoId(req),
+        req.body as PublishVideoNowInput,
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public cancelSchedule = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.publishService.cancelSchedule(
+        authReq.workspaceContext.workspaceId,
+        getRequiredVideoId(req),
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listScheduled = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const query =
+        (req as ValidatedQueryRequest<ListScheduledVideosQueryInput>).validatedQuery ?? {
+          page: 1,
+          limit: 20,
+        };
+
+      const result = await this.publishService.listScheduled(
+        authReq.workspaceContext.workspaceId,
+        query,
+      );
+
+      sendSuccess(res, result.videos, 200, { pagination: result.pagination });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public dispatchDueSchedules = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.publishService.dispatchDueSchedules(
+        authReq.workspaceContext.workspaceId,
+        (req.body ?? {}) as DispatchDueSchedulesInput,
         {
           actorUserId: authReq.authUser?.id,
           ipAddress: req.ip,

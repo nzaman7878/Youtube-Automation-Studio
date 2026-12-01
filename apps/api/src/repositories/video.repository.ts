@@ -1,10 +1,10 @@
 import { type QueryFilter } from 'mongoose';
 import {
+  VideoPipelineStatus,
   type PrivacyStatus,
   type ResumableUploadState,
   type VideoAssets,
   type VideoMetadata,
-  type VideoPipelineStatus,
   type VideoStatistics,
 } from '@yt-studio/shared';
 import { BaseRepository, type PaginatedResult } from './base.repository.js';
@@ -61,6 +61,15 @@ export interface IVideoRepository {
     workspaceId: string,
     filter?: ListVideosFilter,
   ): Promise<PaginatedResult<IVideoDocument>>;
+  listScheduledByWorkspace(
+    workspaceId: string,
+    filter?: { channelId?: string; page?: number; limit?: number },
+  ): Promise<PaginatedResult<IVideoDocument>>;
+  findDueScheduledVideos(
+    workspaceId: string,
+    asOf: Date,
+    channelId?: string,
+  ): Promise<IVideoDocument[]>;
   createDraftVideo(data: CreateDraftVideoRecord): Promise<IVideoDocument>;
   updateUploadSessionState(
     workspaceId: string,
@@ -124,6 +133,49 @@ export class VideoRepository
       limit: filter.limit,
       sort: { publishedAt: -1, createdAt: -1 },
     });
+  }
+
+  public async listScheduledByWorkspace(
+    workspaceId: string,
+    filter: { channelId?: string; page?: number; limit?: number } = {},
+  ): Promise<PaginatedResult<IVideoDocument>> {
+    const queryFilter: QueryFilter<IVideoDocument> = {
+      workspaceId,
+      status: VideoPipelineStatus.SCHEDULED,
+      isDeleted: false,
+    };
+
+    if (filter.channelId) {
+      queryFilter.channelId = filter.channelId;
+    }
+
+    return this.findMany(queryFilter, {
+      page: filter.page,
+      limit: filter.limit,
+      sort: { 'metadata.scheduledPublishTime': 1, createdAt: 1 },
+    });
+  }
+
+  public async findDueScheduledVideos(
+    workspaceId: string,
+    asOf: Date,
+    channelId?: string,
+  ): Promise<IVideoDocument[]> {
+    const queryFilter: QueryFilter<IVideoDocument> = {
+      workspaceId,
+      status: VideoPipelineStatus.SCHEDULED,
+      isDeleted: false,
+      'metadata.scheduledPublishTime': { $lte: asOf },
+    };
+
+    if (channelId) {
+      queryFilter.channelId = channelId;
+    }
+
+    return this.model
+      .find(queryFilter)
+      .sort({ 'metadata.scheduledPublishTime': 1 })
+      .exec();
   }
 
   public async createDraftVideo(data: CreateDraftVideoRecord): Promise<IVideoDocument> {

@@ -237,6 +237,14 @@ class InMemoryVideoRepository implements IVideoRepository {
     };
   }
 
+  public async listScheduledByWorkspace(): Promise<PaginatedResult<IVideoDocument>> {
+    return { data: [], total: 0, page: 1, limit: 20, totalPages: 1 };
+  }
+
+  public async findDueScheduledVideos(): Promise<IVideoDocument[]> {
+    return [];
+  }
+
   public async createDraftVideo(data: CreateDraftVideoRecord): Promise<IVideoDocument> {
     const doc = new VideoModel({ ...data, createdAt: new Date(), updatedAt: new Date() });
     this.videos.push(doc);

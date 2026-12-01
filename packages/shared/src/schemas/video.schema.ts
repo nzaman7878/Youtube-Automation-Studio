@@ -249,6 +249,29 @@ export const UploadThumbnailJsonSchema = z.object({
   syncToYouTube: z.boolean().default(true),
 });
 
+export const ScheduleVideoPublishRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  scheduledPublishTime: z.coerce.date(),
+  syncToYouTube: z.boolean().default(true),
+});
+
+export const PublishVideoNowRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  privacyStatus: z.enum([PrivacyStatus.PUBLIC, PrivacyStatus.UNLISTED]).default(PrivacyStatus.PUBLIC),
+});
+
+export const ListScheduledVideosQuerySchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const DispatchDueSchedulesRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  channelId: z.string().trim().min(1).optional(),
+  asOf: z.coerce.date().optional(),
+});
+
 export type Video = z.infer<typeof VideoSchema>;
 export type VideoMetadata = z.infer<typeof VideoMetadataSchema>;
 export type VideoAssets = z.infer<typeof VideoAssetsSchema>;
@@ -265,3 +288,7 @@ export type PatchVideoMetadataInput = z.infer<typeof PatchVideoMetadataRequestSc
 export type ListVideoCategoriesQueryInput = z.infer<typeof ListVideoCategoriesQuerySchema>;
 export type ThumbnailMimeType = z.infer<typeof ThumbnailMimeTypeSchema>;
 export type UploadThumbnailJsonInput = z.infer<typeof UploadThumbnailJsonSchema>;
+export type ScheduleVideoPublishInput = z.infer<typeof ScheduleVideoPublishRequestSchema>;
+export type PublishVideoNowInput = z.infer<typeof PublishVideoNowRequestSchema>;
+export type ListScheduledVideosQueryInput = z.infer<typeof ListScheduledVideosQuerySchema>;
+export type DispatchDueSchedulesInput = z.infer<typeof DispatchDueSchedulesRequestSchema>;

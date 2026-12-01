@@ -2,6 +2,7 @@ export * from './user.schema.js';
 export * from './workspace.schema.js';
 export * from './channel.schema.js';
 export * from './video.schema.js';
+export * from './playlist.schema.js';
 export * from './ai.schema.js';
 export * from './comment.schema.js';
 export * from './analytics.schema.js';

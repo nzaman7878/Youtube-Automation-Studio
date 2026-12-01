@@ -395,6 +395,18 @@ export class YouTubeClientService {
     return this.request<T>({ ...options, method: 'POST' });
   }
 
+  public async put<T = unknown>(
+    options: Omit<YouTubeRequestOptions, 'method'>,
+  ): Promise<YouTubeResponse<T>> {
+    return this.request<T>({ ...options, method: 'PUT' });
+  }
+
+  public async delete<T = unknown>(
+    options: Omit<YouTubeRequestOptions, 'method'>,
+  ): Promise<YouTubeResponse<T>> {
+    return this.request<T>({ ...options, method: 'DELETE' });
+  }
+
   private async parseResponseBody<T>(
     response: Response,
     responseType: YouTubeRequestOptions['responseType'] = 'json',

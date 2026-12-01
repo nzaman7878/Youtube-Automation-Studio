@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 40 / 110 (36.4%)
-- **Current Active Phase:** Phase 40 complete. Ready for Phase 41.
+- **Completed:** 41 / 110 (37.3%)
+- **Current Active Phase:** Phase 41 complete. Ready for Phase 42.
 
 ---
 
@@ -65,7 +65,7 @@
 - [x] ✅ **Phase 40:** `INTEGRATIONS.md` YouTube section
 
 ### E. Queues & Jobs (41–48)
-- [ ] ⬜ **Phase 41:** BullMQ setup + worker app
+- [x] ✅ **Phase 41:** BullMQ setup + worker app
 - [ ] ⬜ **Phase 42:** Job schema, status tracking, retries
 - [ ] ⬜ **Phase 43:** Dead-letter queue + alerts
 - [ ] ⬜ **Phase 44:** Scheduler (cron-like) service

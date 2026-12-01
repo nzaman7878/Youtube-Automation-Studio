@@ -1,7 +1,7 @@
 import { EnvSchema, type AppConfig } from './env.schema.js';
-import { ZodError } from 'zod';
-
 export * from './env.schema.js';
+export * from './queues.js';
+import { ZodError } from 'zod';
 
 export class ConfigValidationError extends Error {
   public readonly issues: Record<string, string[]>;

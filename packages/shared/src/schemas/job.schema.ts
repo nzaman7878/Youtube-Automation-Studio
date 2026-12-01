@@ -86,11 +86,56 @@ export const ListJobsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const DlqStatusEnum = z.enum(['PENDING_REVIEW', 'REPLAYED', 'DISCARDED']);
+export const AlertSeverityEnum = z.enum(['WARNING', 'CRITICAL']);
+
+export const DeadLetterEntrySchema = z.object({
+  id: z.string(),
+  workspaceId: z.string().trim().min(1),
+  channelId: z.string().trim().min(1).optional(),
+  originalJobId: z.string().trim().min(1),
+  queueName: QueueNameSchema,
+  jobName: z.string().trim().min(1),
+  payload: z.record(z.unknown()).default({}),
+  errorMessage: z.string(),
+  errorCode: z.string(),
+  retryable: z.boolean(),
+  attemptsMade: z.number().int().nonnegative(),
+  attemptLogs: z.array(JobAttemptLogSchema).default([]),
+  status: DlqStatusEnum.default('PENDING_REVIEW'),
+  replayedJobId: z.string().optional(),
+  resolvedByUserId: z.string().optional(),
+  resolvedAt: z.date().optional(),
+  resolutionNote: z.string().max(500).optional(),
+  alertDispatched: z.boolean().default(false),
+  deadLetteredAt: z.date(),
+  isDeleted: z.boolean().default(false),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
+
+export const ListDlqQuerySchema = z.object({
+  queueName: QueueNameSchema.optional(),
+  status: DlqStatusEnum.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const ReplayDlqRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  note: z.string().trim().max(500).optional(),
+});
+
 export type JobRetryPolicy = z.infer<typeof JobRetryPolicySchema>;
 export type JobAttemptLog = z.infer<typeof JobAttemptLogSchema>;
 export type BackgroundJob = z.infer<typeof BackgroundJobSchema>;
 export type CreateBackgroundJobInput = z.infer<typeof CreateBackgroundJobSchema>;
 export type ListJobsQueryInput = z.infer<typeof ListJobsQuerySchema>;
+export type DlqStatus = z.infer<typeof DlqStatusEnum>;
+export type AlertSeverity = z.infer<typeof AlertSeverityEnum>;
+export type DeadLetterEntry = z.infer<typeof DeadLetterEntrySchema>;
+export type ListDlqQueryInput = z.infer<typeof ListDlqQuerySchema>;
+export type ReplayDlqInput = z.infer<typeof ReplayDlqRequestSchema>;
 
 export function resolveDefaultRetryPolicy(
   queueName: QueueName,

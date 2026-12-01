@@ -211,6 +211,19 @@ class InMemoryJobRepository implements IJobRepository {
     return existing;
   }
 
+  public async markDeadLettered(
+    workspaceId: string,
+    jobId: string,
+    now: Date = new Date(),
+  ): Promise<IBackgroundJobDocument | null> {
+    const existing = await this.findByIdInWorkspace(workspaceId, jobId);
+    if (!existing) return null;
+    existing.status = JobStatus.DEAD_LETTER;
+    existing.nextRetryAt = undefined;
+    existing.failedAt = existing.failedAt ?? now;
+    return existing;
+  }
+
   public async findRetryDueJobs(
     asOf: Date,
     queueName?: QueueName,

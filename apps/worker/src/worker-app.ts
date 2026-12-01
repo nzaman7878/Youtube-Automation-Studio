@@ -2,6 +2,7 @@ import { Worker, type Job } from 'bullmq';
 import {
   QUEUE_DEFINITIONS,
   QueueName,
+  classifyJobError,
   type AppConfig,
   type BullMqRedisConnectionConfig,
 } from '@yt-studio/shared';
@@ -234,7 +235,8 @@ export class WorkerApplication {
   }
 
   /**
-   * Executes an enqueued job through registered handlers with retry backoff & lifecycle tracking.
+   * Executes an enqueued job through registered handlers with retry backoff,
+   * lifecycle tracking, and automatic Dead-Letter Queue (DLQ) escalation on terminal failure.
    */
   public async runTrackedAttempts(params: {
     jobId: string;
@@ -245,6 +247,7 @@ export class WorkerApplication {
     maxAttempts?: number;
     baseDelayMs?: number;
     sleepFn?: (ms: number) => Promise<void>;
+    onDeadLetter?: (dlqPayload: Record<string, unknown>) => Promise<void> | void;
   }): Promise<TrackedWorkerJobState> {
     await this.tracker.registerJob({
       jobId: params.jobId,
@@ -259,6 +262,7 @@ export class WorkerApplication {
 
     const sleep = params.sleepFn ?? (async () => {});
     let attempt = 1;
+    let terminalFailure = false;
 
     while (true) {
       const startedAt = Date.now();
@@ -288,6 +292,31 @@ export class WorkerApplication {
           Date.now() - startedAt,
         );
         if (!outcome.willRetry) {
+          terminalFailure = true;
+          const classified = classifyJobError(err);
+          const stateBeforeDlq = await this.tracker.getJobState(params.jobId);
+          const dlqPayload: Record<string, unknown> = {
+            workspaceId: params.workspaceId,
+            originalJobId: params.jobId,
+            originalQueue: params.queueName,
+            originalJobName: params.jobName,
+            payload: params.payload,
+            errorMessage: classified.message,
+            errorCode: classified.code,
+            retryable: classified.retryable,
+            attemptsMade: attempt,
+            attemptLogs: stateBeforeDlq?.attemptLogs ?? [],
+            deadLetteredAt: new Date().toISOString(),
+          };
+          await this.queueManager.enqueue(
+            QueueName.DEAD_LETTER,
+            `dlq.${params.queueName}`,
+            dlqPayload,
+          );
+          await this.tracker.markDeadLettered(params.jobId);
+          if (params.onDeadLetter) {
+            await params.onDeadLetter(dlqPayload);
+          }
           break;
         }
         if (outcome.delayMs && outcome.delayMs > 0) {
@@ -300,6 +329,9 @@ export class WorkerApplication {
     const finalState = await this.tracker.getJobState(params.jobId);
     if (!finalState) {
       throw new Error(`Tracked job state missing for '${params.jobId}'`);
+    }
+    if (terminalFailure) {
+      return finalState;
     }
     return finalState;
   }

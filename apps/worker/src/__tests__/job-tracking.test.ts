@@ -84,13 +84,14 @@ describe('Phase 42: Worker job status tracking & retry execution', () => {
 
     expect(executions).toBe(1);
     expect(sleepSpy).not.toHaveBeenCalled();
-    expect(finalState.status).toBe(JobStatus.FAILED);
+    expect(finalState.status).toBe(JobStatus.DEAD_LETTER);
     expect(finalState.lastErrorCode).toBe('OAUTH_TOKEN_REVOKED');
     expect(finalState.attemptLogs).toHaveLength(1);
     expect(finalState.attemptLogs[0]?.retryable).toBe(false);
+    expect((await app.getQueueManager().getCounts(QueueName.DEAD_LETTER)).waiting).toBe(1);
   });
 
-  it('transitions to terminal FAILED once maxAttempts are exhausted on persistent transient errors', async () => {
+  it('transitions to DEAD_LETTER once maxAttempts are exhausted on persistent transient errors', async () => {
     const registry = new JobHandlerRegistry();
     let executions = 0;
 
@@ -99,6 +100,7 @@ describe('Phase 42: Worker job status tracking & retry execution', () => {
       throw new Error('HTTP 503 Service Unavailable');
     });
 
+    const dlqAlerts: Array<Record<string, unknown>> = [];
     const app = new WorkerApplication({ registry });
     const finalState = await app.runTrackedAttempts({
       jobId: 'track-job-3',
@@ -108,12 +110,18 @@ describe('Phase 42: Worker job status tracking & retry execution', () => {
       payload: { workspaceId: 'ws-gamma' },
       maxAttempts: 2,
       baseDelayMs: 100,
+      onDeadLetter: (dlq) => {
+        dlqAlerts.push(dlq);
+      },
     });
 
     expect(executions).toBe(2);
-    expect(finalState.status).toBe(JobStatus.FAILED);
+    expect(finalState.status).toBe(JobStatus.DEAD_LETTER);
     expect(finalState.attemptsMade).toBe(2);
     expect(finalState.nextRetryAt).toBeUndefined();
     expect(finalState.attemptLogs).toHaveLength(2);
+    expect(dlqAlerts).toHaveLength(1);
+    expect(dlqAlerts[0]?.['originalQueue']).toBe(QueueName.CHANNEL_SYNC);
+    expect((await app.getQueueManager().getCounts(QueueName.DEAD_LETTER)).waiting).toBe(1);
   });
 });

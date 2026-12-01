@@ -73,6 +73,11 @@ export interface IJobRepository {
     jobId: string,
     now?: Date,
   ): Promise<IBackgroundJobDocument | null>;
+  markDeadLettered(
+    workspaceId: string,
+    jobId: string,
+    now?: Date,
+  ): Promise<IBackgroundJobDocument | null>;
   findRetryDueJobs(asOf: Date, queueName?: QueueName): Promise<IBackgroundJobDocument[]>;
 }
 
@@ -275,6 +280,21 @@ export class JobRepository
       };
     }
 
+    return existing.save();
+  }
+
+  public async markDeadLettered(
+    workspaceId: string,
+    jobId: string,
+    now: Date = new Date(),
+  ): Promise<IBackgroundJobDocument | null> {
+    const existing = await this.findByIdInWorkspace(workspaceId, jobId);
+    if (!existing) {
+      return null;
+    }
+    existing.status = JobStatus.DEAD_LETTER;
+    existing.nextRetryAt = undefined;
+    existing.failedAt = existing.failedAt ?? now;
     return existing.save();
   }
 

@@ -13,6 +13,7 @@ export const WebhookEventTypeSchema = z.enum([
   'quota.warning',
   'quota.circuit_breaker',
   'ab_test.concluded',
+  'job.dead_lettered',
 ]);
 
 export const N8nWebhookPayloadSchema = z.object({

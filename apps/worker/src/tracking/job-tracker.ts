@@ -59,6 +59,7 @@ export interface IJobStatusTracker {
     attemptNumber: number,
     durationMs?: number,
   ): Promise<{ willRetry: boolean; delayMs?: number; nextRetryAt?: Date }>;
+  markDeadLettered(jobId: string): Promise<void>;
   getJobState(jobId: string): Promise<TrackedWorkerJobState | null>;
 }
 
@@ -188,6 +189,14 @@ export class InMemoryJobStatusTracker implements IJobStatusTracker {
     });
 
     return { willRetry: canRetry, delayMs, nextRetryAt };
+  }
+
+  public async markDeadLettered(jobId: string): Promise<void> {
+    const state = this.jobs.get(jobId);
+    if (!state) return;
+    state.status = JobStatus.DEAD_LETTER;
+    state.nextRetryAt = undefined;
+    state.updatedAt = this.nowProvider();
   }
 
   public async getJobState(jobId: string): Promise<TrackedWorkerJobState | null> {

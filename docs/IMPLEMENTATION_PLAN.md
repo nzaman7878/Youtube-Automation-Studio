@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 36 / 110 (32.7%)
-- **Current Active Phase:** Phase 36 complete. Ready for Phase 37.
+- **Completed:** 37 / 110 (33.6%)
+- **Current Active Phase:** Phase 37 complete. Ready for Phase 38.
 
 ---
 
@@ -59,7 +59,7 @@
 - [x] ✅ **Phase 34:** Video sync + local cache
 - [x] ✅ **Phase 35:** Playlist management
 - [x] ✅ **Phase 36:** Video upload (resumable)
-- [ ] ⬜ **Phase 37:** Metadata update (title, desc, tags, category)
+- [x] ✅ **Phase 37:** Metadata update (title, desc, tags, category)
 - [ ] ⬜ **Phase 38:** Thumbnail upload
 - [ ] ⬜ **Phase 39:** Scheduled publishing
 - [ ] ⬜ **Phase 40:** `INTEGRATIONS.md` YouTube section

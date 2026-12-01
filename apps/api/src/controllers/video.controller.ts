@@ -2,7 +2,9 @@ import { type NextFunction, type Request, type Response } from 'express';
 import {
   type GetVideoQueryInput,
   type InitiateResumableUploadInput,
+  type ListVideoCategoriesQueryInput,
   type ListVideosQueryInput,
+  type PatchVideoMetadataInput,
   type SyncVideosRequestInput,
   type UploadChunkQueryInput,
 } from '@yt-studio/shared';
@@ -15,6 +17,10 @@ import {
   videoUploadService,
   type VideoUploadService,
 } from '../services/video-upload.service.js';
+import {
+  videoMetadataService,
+  type VideoMetadataService,
+} from '../services/video-metadata.service.js';
 import { sendCreated, sendSuccess } from '../utils/response.js';
 
 function getRequiredVideoId(req: Request): string {
@@ -28,13 +34,16 @@ function getRequiredVideoId(req: Request): string {
 export class VideoController {
   private readonly syncService: VideoSyncService;
   private readonly uploadService: VideoUploadService;
+  private readonly metadataService: VideoMetadataService;
 
   constructor(
     syncService: VideoSyncService = videoSyncService,
     uploadService: VideoUploadService = videoUploadService,
+    metadataService: VideoMetadataService = videoMetadataService,
   ) {
     this.syncService = syncService;
     this.uploadService = uploadService;
+    this.metadataService = metadataService;
   }
 
   public sync = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -207,6 +216,61 @@ export class VideoController {
       );
 
       sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public updateMetadata = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.metadataService.updateMetadata(
+        authReq.workspaceContext.workspaceId,
+        getRequiredVideoId(req),
+        req.body as PatchVideoMetadataInput,
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listCategories = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const query = (req as ValidatedQueryRequest<ListVideoCategoriesQueryInput>).validatedQuery;
+      if (!query) {
+        throw new BadRequestError('channelId query parameter is required');
+      }
+
+      const categories = await this.metadataService.listVideoCategories(
+        authReq.workspaceContext.workspaceId,
+        query,
+      );
+
+      sendSuccess(res, { categories });
     } catch (err) {
       next(err);
     }

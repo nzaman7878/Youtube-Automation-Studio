@@ -2,7 +2,9 @@ import express, { Router, type RequestHandler } from 'express';
 import {
   GetVideoQuerySchema,
   InitiateResumableUploadRequestSchema,
+  ListVideoCategoriesQuerySchema,
   ListVideosQuerySchema,
+  PatchVideoMetadataRequestSchema,
   Permission,
   SyncVideosRequestSchema,
   UploadChunkQuerySchema,
@@ -26,6 +28,15 @@ export function createVideoRouter(
     requirePermission(Permission.VIDEO_READ),
     validateQuery(ListVideosQuerySchema),
     controller.list,
+  );
+
+  router.get(
+    '/categories',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_READ),
+    validateQuery(ListVideoCategoriesQuerySchema),
+    controller.listCategories,
   );
 
   router.get(
@@ -71,6 +82,15 @@ export function createVideoRouter(
     workspaceMemberGuard,
     requirePermission(Permission.VIDEO_READ),
     controller.getUploadStatus,
+  );
+
+  router.patch(
+    '/:videoId/metadata',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(PatchVideoMetadataRequestSchema),
+    controller.updateMetadata,
   );
 
   return router;

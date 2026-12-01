@@ -184,6 +184,59 @@ export const UploadChunkQuerySchema = z.object({
   offset: z.coerce.number().int().nonnegative().optional(),
 });
 
+export const PatchVideoMetadataRequestSchema = z
+  .object({
+    workspaceId: z.string().trim().min(1).optional(),
+    title: z
+      .string()
+      .trim()
+      .min(1, 'Title cannot be empty')
+      .max(100, 'YouTube video title cannot exceed 100 characters')
+      .optional(),
+    description: z
+      .string()
+      .max(5000, 'YouTube video description cannot exceed 5000 characters')
+      .optional(),
+    tags: z
+      .array(z.string().trim().min(1, 'Tags cannot be empty strings').max(100))
+      .optional()
+      .refine(
+        (tags) => !tags || tags.join(',').length <= 500,
+        'Total character count of video tags joined with commas must not exceed 500 characters',
+      ),
+    categoryId: z
+      .string()
+      .trim()
+      .regex(/^\d+$/, 'YouTube categoryId must be a numeric category ID')
+      .optional(),
+    defaultLanguage: z.string().trim().min(2).max(12).optional(),
+    defaultAudioLanguage: z.string().trim().min(2).max(12).optional(),
+    privacyStatus: PrivacyStatusSchema.optional(),
+    syncToYouTube: z.boolean().default(true),
+  })
+  .refine(
+    (data) =>
+      data.title !== undefined ||
+      data.description !== undefined ||
+      data.tags !== undefined ||
+      data.categoryId !== undefined ||
+      data.defaultLanguage !== undefined ||
+      data.defaultAudioLanguage !== undefined ||
+      data.privacyStatus !== undefined,
+    { message: 'At least one metadata field must be provided' },
+  );
+
+export const ListVideoCategoriesQuerySchema = z.object({
+  channelId: z.string().trim().min(1, 'Channel ID is required'),
+  regionCode: z
+    .string()
+    .trim()
+    .length(2, 'regionCode must be an ISO 3166-1 alpha-2 country code')
+    .transform((v) => v.toUpperCase())
+    .default('US'),
+  hl: z.string().trim().min(2).max(12).default('en'),
+});
+
 export type Video = z.infer<typeof VideoSchema>;
 export type VideoMetadata = z.infer<typeof VideoMetadataSchema>;
 export type VideoAssets = z.infer<typeof VideoAssetsSchema>;
@@ -196,3 +249,5 @@ export type ListVideosQueryInput = z.infer<typeof ListVideosQuerySchema>;
 export type GetVideoQueryInput = z.infer<typeof GetVideoQuerySchema>;
 export type InitiateResumableUploadInput = z.infer<typeof InitiateResumableUploadRequestSchema>;
 export type UploadChunkQueryInput = z.infer<typeof UploadChunkQuerySchema>;
+export type PatchVideoMetadataInput = z.infer<typeof PatchVideoMetadataRequestSchema>;
+export type ListVideoCategoriesQueryInput = z.infer<typeof ListVideoCategoriesQuerySchema>;

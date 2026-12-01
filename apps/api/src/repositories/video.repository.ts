@@ -1,6 +1,7 @@
 import { type QueryFilter } from 'mongoose';
 import {
   type PrivacyStatus,
+  type ResumableUploadState,
   type VideoAssets,
   type VideoMetadata,
   type VideoPipelineStatus,
@@ -8,6 +9,25 @@ import {
 } from '@yt-studio/shared';
 import { BaseRepository, type PaginatedResult } from './base.repository.js';
 import { VideoModel, type IVideoDocument } from '../models/video.model.js';
+
+export interface CreateDraftVideoRecord {
+  workspaceId: string;
+  channelId: string;
+  status: VideoPipelineStatus;
+  metadata: VideoMetadata;
+}
+
+export interface UpdateUploadSessionPatch {
+  status?: VideoPipelineStatus;
+  youtubeVideoId?: string;
+  etag?: string;
+  publishedAt?: Date;
+  lastSyncedAt?: Date;
+  uploadProgressPercent?: number;
+  metadata?: VideoMetadata;
+  assets?: VideoAssets;
+  resumableUpload?: ResumableUploadState;
+}
 
 export interface UpsertSyncedVideoRecord {
   workspaceId: string;
@@ -41,6 +61,12 @@ export interface IVideoRepository {
     workspaceId: string,
     filter?: ListVideosFilter,
   ): Promise<PaginatedResult<IVideoDocument>>;
+  createDraftVideo(data: CreateDraftVideoRecord): Promise<IVideoDocument>;
+  updateUploadSessionState(
+    workspaceId: string,
+    videoId: string,
+    patch: UpdateUploadSessionPatch,
+  ): Promise<IVideoDocument | null>;
   upsertSyncedVideo(data: UpsertSyncedVideoRecord): Promise<IVideoDocument>;
 }
 
@@ -98,6 +124,48 @@ export class VideoRepository
       limit: filter.limit,
       sort: { publishedAt: -1, createdAt: -1 },
     });
+  }
+
+  public async createDraftVideo(data: CreateDraftVideoRecord): Promise<IVideoDocument> {
+    return this.create({
+      workspaceId: data.workspaceId,
+      channelId: data.channelId,
+      status: data.status,
+      metadata: data.metadata,
+      assets: {},
+      statistics: { viewCount: 0, likeCount: 0, commentCount: 0 },
+      uploadProgressPercent: 0,
+      isDeleted: false,
+    });
+  }
+
+  public async updateUploadSessionState(
+    workspaceId: string,
+    videoId: string,
+    patch: UpdateUploadSessionPatch,
+  ): Promise<IVideoDocument | null> {
+    const existing = await this.findByIdInWorkspace(workspaceId, videoId);
+    if (!existing) {
+      return null;
+    }
+
+    if (patch.status !== undefined) existing.status = patch.status;
+    if (patch.youtubeVideoId !== undefined) existing.youtubeVideoId = patch.youtubeVideoId;
+    if (patch.etag !== undefined) existing.etag = patch.etag;
+    if (patch.publishedAt !== undefined) existing.publishedAt = patch.publishedAt;
+    if (patch.lastSyncedAt !== undefined) existing.lastSyncedAt = patch.lastSyncedAt;
+    if (patch.uploadProgressPercent !== undefined) {
+      existing.uploadProgressPercent = patch.uploadProgressPercent;
+    }
+    if (patch.metadata !== undefined) existing.metadata = patch.metadata;
+    if (patch.assets !== undefined) {
+      existing.assets = { ...existing.assets, ...patch.assets };
+    }
+    if (patch.resumableUpload !== undefined) {
+      existing.resumableUpload = patch.resumableUpload;
+    }
+
+    return existing.save();
   }
 
   public async upsertSyncedVideo(data: UpsertSyncedVideoRecord): Promise<IVideoDocument> {

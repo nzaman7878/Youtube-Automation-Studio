@@ -1,14 +1,21 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import {
   type GetVideoQueryInput,
+  type InitiateResumableUploadInput,
   type ListVideosQueryInput,
   type SyncVideosRequestInput,
+  type UploadChunkQueryInput,
 } from '@yt-studio/shared';
 import { BadRequestError, UnauthorizedError } from '../errors/app-error.js';
 import { type AuthenticatedRequest } from '../middlewares/auth.middleware.js';
 import { type ValidatedQueryRequest } from '../middlewares/validate.middleware.js';
 import { videoSyncService, type VideoSyncService } from '../services/video-sync.service.js';
-import { sendSuccess } from '../utils/response.js';
+import {
+  parseContentRangeHeader,
+  videoUploadService,
+  type VideoUploadService,
+} from '../services/video-upload.service.js';
+import { sendCreated, sendSuccess } from '../utils/response.js';
 
 function getRequiredVideoId(req: Request): string {
   const raw = req.params['videoId'];
@@ -20,9 +27,14 @@ function getRequiredVideoId(req: Request): string {
 
 export class VideoController {
   private readonly syncService: VideoSyncService;
+  private readonly uploadService: VideoUploadService;
 
-  constructor(syncService: VideoSyncService = videoSyncService) {
+  constructor(
+    syncService: VideoSyncService = videoSyncService,
+    uploadService: VideoUploadService = videoUploadService,
+  ) {
     this.syncService = syncService;
+    this.uploadService = uploadService;
   }
 
   public sync = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -94,6 +106,107 @@ export class VideoController {
         cacheHit: result.cacheHit,
         refreshedFromYouTube: result.refreshedFromYouTube,
       });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public initiateUpload = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.uploadService.initiateResumableUpload(
+        authReq.workspaceContext.workspaceId,
+        req.body as InitiateResumableUploadInput,
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+      sendCreated(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public uploadChunk = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const videoId = getRequiredVideoId(req);
+      const query = (req as ValidatedQueryRequest<UploadChunkQueryInput>).validatedQuery;
+      const contentRange = parseContentRangeHeader(req.get('content-range'));
+
+      let chunk: Buffer | undefined;
+      let offset = contentRange?.start ?? query?.offset ?? 0;
+
+      if (Buffer.isBuffer(req.body)) {
+        chunk = req.body;
+      } else if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
+        const bodyRecord = req.body as Record<string, unknown>;
+        const dataBase64 = bodyRecord['dataBase64'];
+        if (typeof dataBase64 === 'string' && dataBase64.length > 0) {
+          chunk = Buffer.from(dataBase64, 'base64');
+          if (typeof bodyRecord['offset'] === 'number' && contentRange === undefined) {
+            offset = bodyRecord['offset'];
+          }
+        }
+      }
+
+      if (!chunk || chunk.length === 0) {
+        throw new BadRequestError('Upload chunk body (binary stream or base64 payload) is required');
+      }
+
+      const result = await this.uploadService.uploadChunk(
+        authReq.workspaceContext.workspaceId,
+        videoId,
+        { chunk, offset },
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public getUploadStatus = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.uploadService.probeUploadProgress(
+        authReq.workspaceContext.workspaceId,
+        getRequiredVideoId(req),
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      sendSuccess(res, result);
     } catch (err) {
       next(err);
     }

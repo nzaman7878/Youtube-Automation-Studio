@@ -3,6 +3,7 @@ import {
   PrivacyStatus,
   VideoPipelineStatus,
   YOUTUBE_VIDEO_ID_REGEX,
+  type ResumableUploadState,
   type VideoAssets,
   type VideoMetadata,
   type VideoStatistics,
@@ -21,6 +22,7 @@ export interface IVideoDocument extends Document, SoftDeleteDocument {
   metadata: VideoMetadata;
   assets: VideoAssets;
   statistics: VideoStatistics;
+  resumableUpload?: ResumableUploadState;
   uploadProgressPercent: number;
   activeABTestId?: string;
   publishedAt?: Date;
@@ -68,6 +70,25 @@ const VideoStatisticsSubSchema = new Schema<VideoStatistics>(
   { _id: false },
 );
 
+const ResumableUploadSubSchema = new Schema<ResumableUploadState>(
+  {
+    sessionUri: { type: String },
+    totalBytes: { type: Number, required: true, min: 1 },
+    uploadedBytes: { type: Number, default: 0, min: 0 },
+    chunkSizeBytes: { type: Number, default: 8 * 1024 * 1024, min: 1 },
+    mimeType: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ['INITIATED', 'UPLOADING', 'COMPLETED', 'FAILED'],
+      required: true,
+    },
+    initiatedAt: { type: Date, required: true },
+    completedAt: { type: Date },
+    lastError: { type: String },
+  },
+  { _id: false },
+);
+
 const VideoSchema = new Schema<IVideoDocument>(
   {
     workspaceId: {
@@ -100,6 +121,9 @@ const VideoSchema = new Schema<IVideoDocument>(
     statistics: {
       type: VideoStatisticsSubSchema,
       default: () => ({ viewCount: 0, likeCount: 0, commentCount: 0 }),
+    },
+    resumableUpload: {
+      type: ResumableUploadSubSchema,
     },
     uploadProgressPercent: {
       type: Number,
@@ -140,7 +164,17 @@ VideoSchema.index(
   },
 );
 
-VideoSchema.plugin(toJSONPlugin);
+// Omit raw signed Google resumable sessionUri from JSON API responses while preserving progress metadata
+VideoSchema.plugin(toJSONPlugin, {
+  customTransform: (ret) => {
+    const upload = ret['resumableUpload'];
+    if (upload && typeof upload === 'object' && !Array.isArray(upload)) {
+      const sanitized = { ...(upload as Record<string, unknown>) };
+      delete sanitized['sessionUri'];
+      ret['resumableUpload'] = sanitized;
+    }
+  },
+});
 VideoSchema.plugin(softDeletePlugin);
 
 export const VideoModel: Model<IVideoDocument> =

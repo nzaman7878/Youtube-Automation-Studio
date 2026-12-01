@@ -1,9 +1,11 @@
-import { Router, type RequestHandler } from 'express';
+import express, { Router, type RequestHandler } from 'express';
 import {
   GetVideoQuerySchema,
+  InitiateResumableUploadRequestSchema,
   ListVideosQuerySchema,
   Permission,
   SyncVideosRequestSchema,
+  UploadChunkQuerySchema,
 } from '@yt-studio/shared';
 import { VideoController, videoController } from '../controllers/video.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
@@ -42,6 +44,33 @@ export function createVideoRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(SyncVideosRequestSchema),
     controller.sync,
+  );
+
+  router.post(
+    '/upload/initiate',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(InitiateResumableUploadRequestSchema),
+    controller.initiateUpload,
+  );
+
+  router.put(
+    '/:videoId/upload/chunk',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    express.raw({ type: ['application/octet-stream', 'video/*'], limit: '32mb' }),
+    validateQuery(UploadChunkQuerySchema),
+    controller.uploadChunk,
+  );
+
+  router.get(
+    '/:videoId/upload/status',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_READ),
+    controller.getUploadStatus,
   );
 
   return router;

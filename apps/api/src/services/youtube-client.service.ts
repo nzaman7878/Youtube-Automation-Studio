@@ -73,6 +73,7 @@ export interface YouTubeRequestOptions {
   timeoutMs?: number;
   maxRetries?: number;
   responseType?: 'json' | 'text' | 'raw';
+  acceptedStatusCodes?: number[];
 }
 
 export interface YouTubeResponse<T = unknown> {
@@ -309,7 +310,10 @@ export class YouTubeClientService {
         );
       }
 
-      if (response.ok) {
+      const isAcceptedStatus =
+        response.ok || (options.acceptedStatusCodes?.includes(response.status) ?? false);
+
+      if (isAcceptedStatus) {
         if (quotaContext && this.quotaHook?.afterRequest) {
           await this.quotaHook.afterRequest({ ...quotaContext, status: response.status });
         }
@@ -414,7 +418,7 @@ export class YouTubeClientService {
     if (responseType === 'raw') {
       return response as unknown as T;
     }
-    if (response.status === 204) {
+    if (response.status === 204 || response.status === 308) {
       return undefined as T;
     }
     if (responseType === 'text') {

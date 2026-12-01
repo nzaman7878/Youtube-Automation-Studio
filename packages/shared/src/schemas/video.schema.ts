@@ -119,12 +119,80 @@ export const GetVideoQuerySchema = z.object({
     .optional(),
 });
 
+export const ResumableUploadStatusEnum = z.enum([
+  'INITIATED',
+  'UPLOADING',
+  'COMPLETED',
+  'FAILED',
+]);
+
+export const ResumableUploadStateSchema = z.object({
+  sessionUri: z.string().url().optional(),
+  totalBytes: z.number().int().positive(),
+  uploadedBytes: z.number().int().nonnegative().default(0),
+  chunkSizeBytes: z.number().int().positive().default(8 * 1024 * 1024),
+  mimeType: z.string().min(1),
+  status: ResumableUploadStatusEnum,
+  initiatedAt: z.date(),
+  completedAt: z.date().optional(),
+  lastError: z.string().optional(),
+});
+
+export const InitiateResumableUploadRequestSchema = z
+  .object({
+    workspaceId: z.string().trim().min(1).optional(),
+    channelId: z.string().trim().min(1).optional(),
+    videoId: z.string().trim().min(1).optional(),
+    title: z
+      .string()
+      .trim()
+      .min(1, 'Title cannot be empty')
+      .max(100, 'YouTube video title cannot exceed 100 characters')
+      .optional(),
+    description: z
+      .string()
+      .max(5000, 'YouTube video description cannot exceed 5000 characters')
+      .optional(),
+    tags: z
+      .array(z.string().min(1).max(100))
+      .optional()
+      .refine(
+        (tags) => !tags || tags.join(',').length <= 500,
+        'Total character count of video tags joined with commas must not exceed 500 characters',
+      ),
+    categoryId: z.string().optional(),
+    privacyStatus: PrivacyStatusSchema.optional(),
+    scheduledPublishTime: z.coerce.date().optional(),
+    mimeType: z
+      .string()
+      .trim()
+      .regex(/^video\/[a-z0-9.+-]+$/i, 'mimeType must be a valid video/* MIME type'),
+    totalBytes: z.coerce
+      .number()
+      .int()
+      .positive('totalBytes must be positive')
+      .max(256 * 1024 * 1024 * 1024, 'Video exceeds YouTube 256 GB limit'),
+    chunkSizeBytes: z.coerce.number().int().positive().optional(),
+    notifySubscribers: z.boolean().default(true),
+    madeForKids: z.boolean().default(false),
+  })
+  .refine((data) => Boolean(data.videoId || (data.channelId && data.title)), {
+    message: 'Either videoId or both channelId and title are required',
+  });
+
+export const UploadChunkQuerySchema = z.object({
+  offset: z.coerce.number().int().nonnegative().optional(),
+});
+
 export type Video = z.infer<typeof VideoSchema>;
 export type VideoMetadata = z.infer<typeof VideoMetadataSchema>;
 export type VideoAssets = z.infer<typeof VideoAssetsSchema>;
 export type VideoStatistics = z.infer<typeof VideoStatisticsSchema>;
+export type ResumableUploadState = z.infer<typeof ResumableUploadStateSchema>;
 export type CreateVideoDraftInput = z.infer<typeof CreateVideoDraftSchema>;
 export type UpdateVideoMetadataInput = z.infer<typeof UpdateVideoMetadataSchema>;
 export type SyncVideosRequestInput = z.infer<typeof SyncVideosRequestSchema>;
 export type ListVideosQueryInput = z.infer<typeof ListVideosQuerySchema>;
 export type GetVideoQueryInput = z.infer<typeof GetVideoQuerySchema>;
+export type InitiateResumableUploadInput = z.infer<typeof InitiateResumableUploadRequestSchema>;
+export type UploadChunkQueryInput = z.infer<typeof UploadChunkQuerySchema>;

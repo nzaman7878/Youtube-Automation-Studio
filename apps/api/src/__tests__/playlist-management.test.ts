@@ -27,8 +27,10 @@ import {
 } from '../repositories/playlist.repository.js';
 import { VideoModel, type IVideoDocument } from '../models/video.model.js';
 import {
+  type CreateDraftVideoRecord,
   type IVideoRepository,
   type ListVideosFilter,
+  type UpdateUploadSessionPatch,
   type UpsertSyncedVideoRecord,
 } from '../repositories/video.repository.js';
 import { type PaginatedResult } from '../repositories/base.repository.js';
@@ -295,6 +297,24 @@ class InMemoryVideoRepository implements IVideoRepository {
     _filter?: ListVideosFilter,
   ): Promise<PaginatedResult<IVideoDocument>> {
     return { data: [], total: 0, page: 1, limit: 20, totalPages: 1 };
+  }
+
+  public async createDraftVideo(data: CreateDraftVideoRecord): Promise<IVideoDocument> {
+    const doc = new VideoModel({ ...data, createdAt: new Date(), updatedAt: new Date() });
+    this.videos.push(doc);
+    return doc;
+  }
+
+  public async updateUploadSessionState(
+    workspaceId: string,
+    videoId: string,
+    patch: UpdateUploadSessionPatch,
+  ): Promise<IVideoDocument | null> {
+    const existing = await this.findByIdInWorkspace(workspaceId, videoId);
+    if (!existing) return null;
+    if (patch.status !== undefined) existing.status = patch.status;
+    if (patch.resumableUpload !== undefined) existing.resumableUpload = patch.resumableUpload;
+    return existing;
   }
 
   public async upsertSyncedVideo(data: UpsertSyncedVideoRecord): Promise<IVideoDocument> {

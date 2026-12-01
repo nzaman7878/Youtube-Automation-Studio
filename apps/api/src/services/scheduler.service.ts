@@ -2,6 +2,7 @@ import {
   AuditAction,
   AuditTarget,
   QueueName,
+  buildJobIdempotencyKey,
   computeNextCronRun,
   type CreateScheduledTaskInput,
   type ListScheduledTasksQueryInput,
@@ -15,6 +16,10 @@ import {
   type IScheduledTaskRepository,
 } from '../repositories/schedule.repository.js';
 import { auditService, type IAuditService } from './audit.service.js';
+import {
+  idempotencyService,
+  type IdempotencyService,
+} from './idempotency.service.js';
 import {
   jobLifecycleService,
   type JobLifecycleService,
@@ -43,17 +48,20 @@ function serializeSchedule(doc: IScheduledTaskDocument): SerializedSchedule {
 export class SchedulerService {
   private readonly schedules: IScheduledTaskRepository;
   private readonly jobs: JobLifecycleService;
+  private readonly idempotency: IdempotencyService;
   private readonly audit: IAuditService;
   private readonly nowProvider: () => Date;
 
   constructor(deps?: {
     scheduleRepo?: IScheduledTaskRepository;
     jobLifecycle?: JobLifecycleService;
+    idempotency?: IdempotencyService;
     audit?: IAuditService;
     nowProvider?: () => Date;
   }) {
     this.schedules = deps?.scheduleRepo ?? scheduledTaskRepository;
     this.jobs = deps?.jobLifecycle ?? jobLifecycleService;
+    this.idempotency = deps?.idempotency ?? idempotencyService;
     this.audit = deps?.audit ?? auditService;
     this.nowProvider = deps?.nowProvider ?? (() => new Date());
   }
@@ -238,20 +246,37 @@ export class SchedulerService {
 
     for (const task of dueTasks) {
       const scheduleId = String(task._id);
+      const scheduledWindow = task.nextRunAt.toISOString();
+      const windowLockKey = `cron:${task.workspaceId}:${scheduleId}:${scheduledWindow}`;
+      const lock = await this.idempotency.tryAcquireLock(windowLockKey, 30);
+      if (!lock) {
+        // Another concurrent worker replica already owns this cron window
+        continue;
+      }
+
       const nextRunAt = computeNextCronRun(task.cronExpression, task.timezone, asOf);
 
       try {
+        const idempotencyKey = buildJobIdempotencyKey({
+          workspaceId: task.workspaceId,
+          channelId: task.channelId,
+          action: task.jobName,
+          entityId: scheduleId,
+          windowBucket: scheduledWindow,
+        });
+
         const job = await this.jobs.createTrackedJob({
           workspaceId: task.workspaceId,
           channelId: task.channelId,
           queueName: task.queueName,
           jobName: task.jobName,
+          idempotencyKey,
           payload: {
             ...task.payload,
             workspaceId: task.workspaceId,
             ...(task.channelId ? { channelId: task.channelId } : {}),
             scheduledTaskId: scheduleId,
-            scheduledFor: task.nextRunAt.toISOString(),
+            scheduledFor: scheduledWindow,
           },
         });
 
@@ -282,6 +307,8 @@ export class SchedulerService {
         });
         failed.push({ scheduleId, name: task.name, error: message });
         logger.warn({ scheduleId, name: task.name, err }, 'Failed to trigger scheduled task');
+      } finally {
+        await lock.release();
       }
     }
 

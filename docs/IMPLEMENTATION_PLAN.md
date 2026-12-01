@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 44 / 110 (40.0%)
-- **Current Active Phase:** Phase 44 complete. Ready for Phase 45.
+- **Completed:** 45 / 110 (40.9%)
+- **Current Active Phase:** Phase 45 complete. Ready for Phase 46.
 
 ---
 
@@ -69,7 +69,7 @@
 - [x] ✅ **Phase 42:** Job schema, status tracking, retries
 - [x] ✅ **Phase 43:** Dead-letter queue + alerts
 - [x] ✅ **Phase 44:** Scheduler (cron-like) service
-- [ ] ⬜ **Phase 45:** Idempotency and dedupe
+- [x] ✅ **Phase 45:** Idempotency and dedupe
 - [ ] ⬜ **Phase 46:** Job dashboard API
 - [ ] ⬜ **Phase 47:** Realtime updates (SSE/WebSocket)
 - [ ] ⬜ **Phase 48:** Queue observability + `DEBUGGING.md` v1

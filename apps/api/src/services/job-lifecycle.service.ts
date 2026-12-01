@@ -13,6 +13,7 @@ import { ConflictError, NotFoundError } from '../errors/app-error.js';
 import { type IBackgroundJobDocument } from '../models/job.model.js';
 import { jobRepository, type IJobRepository } from '../repositories/job.repository.js';
 import { auditService, type IAuditService } from './audit.service.js';
+import { computePayloadFingerprint } from './idempotency.service.js';
 import { type WorkspaceAuditContext } from './workspace.service.js';
 
 export type SerializedJob = Record<string, unknown>;
@@ -51,6 +52,30 @@ export class JobLifecycleService {
     bullJobId?: string,
     auditContext?: WorkspaceAuditContext,
   ): Promise<SerializedJob> {
+    if (input.idempotencyKey) {
+      const existing = await this.jobs.findByIdempotencyKey(
+        input.workspaceId,
+        input.idempotencyKey,
+      );
+      if (existing) {
+        const incomingHash = computePayloadFingerprint(input.payload ?? {});
+        const existingHash = computePayloadFingerprint(existing.payload ?? {});
+        if (
+          incomingHash !== existingHash ||
+          existing.queueName !== input.queueName ||
+          existing.jobName !== input.jobName
+        ) {
+          throw new ConflictError(
+            `Idempotency key '${input.idempotencyKey}' conflicts with an existing job payload`,
+          );
+        }
+        return {
+          ...serializeJob(existing),
+          deduplicated: true,
+        };
+      }
+    }
+
     const retryPolicy = resolveDefaultRetryPolicy(input.queueName, input.retryPolicy);
     const created = await this.jobs.createJob({
       workspaceId: input.workspaceId,

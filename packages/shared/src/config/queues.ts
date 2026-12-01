@@ -142,3 +142,45 @@ export function buildBullMqRedisOptions(
     enableReadyCheck: false,
   };
 }
+
+export interface IdempotencyKeyParams {
+  workspaceId: string;
+  action: string;
+  entityId: string;
+  channelId?: string;
+  windowBucket?: string;
+}
+
+/**
+ * Produces deterministic key-sorted JSON so payload equivalence checks ignore key ordering.
+ */
+export function canonicalizeForHash(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalizeForHash(item)).join(',')}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const sortedKeys = Object.keys(obj).sort();
+  const pairs = sortedKeys
+    .filter((k) => obj[k] !== undefined)
+    .map((k) => `${JSON.stringify(k)}:${canonicalizeForHash(obj[k])}`);
+  return `{${pairs.join(',')}}`;
+}
+
+/**
+ * Generates standardized job idempotency keys (`workspaceId:channelId:action:entityId[:window]`).
+ */
+export function buildJobIdempotencyKey(params: IdempotencyKeyParams): string {
+  const parts = [
+    params.workspaceId.trim(),
+    params.channelId?.trim() || 'global',
+    params.action.trim(),
+    params.entityId.trim(),
+  ];
+  if (params.windowBucket && params.windowBucket.trim().length > 0) {
+    parts.push(params.windowBucket.trim());
+  }
+  return parts.join(':');
+}

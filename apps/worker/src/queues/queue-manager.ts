@@ -13,6 +13,7 @@ export interface EnqueuedJobDescriptor {
   data: Record<string, unknown>;
   opts: JobsOptions;
   enqueuedAt: Date;
+  deduplicated?: boolean;
 }
 
 export interface QueueCountsSnapshot {
@@ -48,6 +49,17 @@ export class InMemoryQueueDriver implements IQueueDriver {
     data: Record<string, unknown>,
     opts: JobsOptions = {},
   ): Promise<EnqueuedJobDescriptor> {
+    const existing = this.jobsByQueue.get(queueName) ?? [];
+    if (typeof opts.jobId === 'string' && opts.jobId.length > 0) {
+      const duplicate = existing.find((item) => item.id === opts.jobId);
+      if (duplicate) {
+        return {
+          ...duplicate,
+          deduplicated: true,
+        };
+      }
+    }
+
     this.sequence += 1;
     const def = QUEUE_DEFINITIONS[queueName];
     const id = typeof opts.jobId === 'string' && opts.jobId ? opts.jobId : `mem-${queueName}-${this.sequence}`;
@@ -64,7 +76,6 @@ export class InMemoryQueueDriver implements IQueueDriver {
       enqueuedAt: new Date(),
     };
 
-    const existing = this.jobsByQueue.get(queueName) ?? [];
     existing.push(descriptor);
     this.jobsByQueue.set(queueName, existing);
     return descriptor;

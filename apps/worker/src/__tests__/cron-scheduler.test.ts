@@ -35,6 +35,16 @@ describe('Phase 44: Worker cron scheduler tick execution', () => {
     expect(hitSummary.triggered[0]?.nextRunAt).toBe('2026-12-01T12:10:00.000Z');
     expect((await queueManager.getCounts(QueueName.VIDEO_PUBLISH)).waiting).toBe(1);
 
+    // Duplicate queue enqueue with the same jobId deduplicates without duplicating queue entries
+    const dupEnqueue = await queueManager.enqueue(
+      QueueName.VIDEO_PUBLISH,
+      'video.dispatch_due',
+      { workspaceId: 'ws-worker' },
+      { jobId: hitSummary.triggered[0]?.jobId },
+    );
+    expect(dupEnqueue.deduplicated).toBe(true);
+    expect((await queueManager.getCounts(QueueName.VIDEO_PUBLISH)).waiting).toBe(1);
+
     cron.start(60_000);
     cron.stop();
     expect(cron.unregister('cron-publish-sweep')).toBe(true);

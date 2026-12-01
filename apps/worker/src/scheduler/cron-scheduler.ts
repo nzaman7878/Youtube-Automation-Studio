@@ -99,6 +99,9 @@ export class WorkerCronScheduler {
         asOf,
       );
 
+      const scheduledWindow = schedule.nextRunAt.toISOString();
+      const deterministicJobId = `cron:${schedule.id}:${scheduledWindow.replace(/[:.]/g, '-')}`;
+
       const enqueued = await this.queueManager.enqueue(
         schedule.queueName,
         schedule.jobName,
@@ -106,8 +109,9 @@ export class WorkerCronScheduler {
           ...schedule.payload,
           workspaceId: schedule.workspaceId,
           cronScheduleId: schedule.id,
-          scheduledFor: schedule.nextRunAt.toISOString(),
+          scheduledFor: scheduledWindow,
         },
+        { jobId: deterministicJobId },
       );
 
       schedule.lastRunAt = asOf;

@@ -93,6 +93,18 @@ export function createVideoRouter(
     controller.updateMetadata,
   );
 
+  router.put(
+    '/:videoId/thumbnail',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    express.raw({
+      type: ['image/jpeg', 'image/png', 'image/jpg', 'application/octet-stream'],
+      limit: '3mb',
+    }),
+    controller.uploadThumbnail,
+  );
+
   return router;
 }
 

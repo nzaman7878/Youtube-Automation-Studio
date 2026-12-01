@@ -237,6 +237,18 @@ export const ListVideoCategoriesQuerySchema = z.object({
   hl: z.string().trim().min(2).max(12).default('en'),
 });
 
+export const YOUTUBE_THUMBNAIL_MAX_BYTES = 2 * 1024 * 1024; // 2 MiB YouTube limit
+
+export const ThumbnailMimeTypeSchema = z.enum(['image/jpeg', 'image/png']);
+
+export const UploadThumbnailJsonSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  dataBase64: z.string().min(1, 'Thumbnail image data is required'),
+  mimeType: ThumbnailMimeTypeSchema.optional(),
+  thumbnailStorageKey: z.string().trim().min(1).optional(),
+  syncToYouTube: z.boolean().default(true),
+});
+
 export type Video = z.infer<typeof VideoSchema>;
 export type VideoMetadata = z.infer<typeof VideoMetadataSchema>;
 export type VideoAssets = z.infer<typeof VideoAssetsSchema>;
@@ -251,3 +263,5 @@ export type InitiateResumableUploadInput = z.infer<typeof InitiateResumableUploa
 export type UploadChunkQueryInput = z.infer<typeof UploadChunkQuerySchema>;
 export type PatchVideoMetadataInput = z.infer<typeof PatchVideoMetadataRequestSchema>;
 export type ListVideoCategoriesQueryInput = z.infer<typeof ListVideoCategoriesQuerySchema>;
+export type ThumbnailMimeType = z.infer<typeof ThumbnailMimeTypeSchema>;
+export type UploadThumbnailJsonInput = z.infer<typeof UploadThumbnailJsonSchema>;

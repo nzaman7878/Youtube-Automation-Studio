@@ -7,6 +7,7 @@ import {
   type PatchVideoMetadataInput,
   type SyncVideosRequestInput,
   type UploadChunkQueryInput,
+  UploadThumbnailJsonSchema,
 } from '@yt-studio/shared';
 import { BadRequestError, UnauthorizedError } from '../errors/app-error.js';
 import { type AuthenticatedRequest } from '../middlewares/auth.middleware.js';
@@ -21,6 +22,10 @@ import {
   videoMetadataService,
   type VideoMetadataService,
 } from '../services/video-metadata.service.js';
+import {
+  videoThumbnailService,
+  type VideoThumbnailService,
+} from '../services/video-thumbnail.service.js';
 import { sendCreated, sendSuccess } from '../utils/response.js';
 
 function getRequiredVideoId(req: Request): string {
@@ -35,15 +40,18 @@ export class VideoController {
   private readonly syncService: VideoSyncService;
   private readonly uploadService: VideoUploadService;
   private readonly metadataService: VideoMetadataService;
+  private readonly thumbnailService: VideoThumbnailService;
 
   constructor(
     syncService: VideoSyncService = videoSyncService,
     uploadService: VideoUploadService = videoUploadService,
     metadataService: VideoMetadataService = videoMetadataService,
+    thumbnailService: VideoThumbnailService = videoThumbnailService,
   ) {
     this.syncService = syncService;
     this.uploadService = uploadService;
     this.metadataService = metadataService;
+    this.thumbnailService = thumbnailService;
   }
 
   public sync = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -271,6 +279,67 @@ export class VideoController {
       );
 
       sendSuccess(res, { categories });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public uploadThumbnail = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const videoId = getRequiredVideoId(req);
+      let imageBuffer: Buffer;
+      let declaredMimeType: string | undefined;
+      let thumbnailStorageKey: string | undefined;
+      let syncToYouTube = true;
+
+      if (Buffer.isBuffer(req.body)) {
+        imageBuffer = req.body;
+        const contentType = req.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+        if (contentType && contentType !== 'application/octet-stream') {
+          declaredMimeType = contentType;
+        }
+        const storageKeyHeader = req.get('x-thumbnail-storage-key')?.trim();
+        if (storageKeyHeader) {
+          thumbnailStorageKey = storageKeyHeader;
+        }
+        const syncQuery = req.query['syncToYouTube'];
+        if (syncQuery === 'false') {
+          syncToYouTube = false;
+        }
+      } else {
+        const parsed = UploadThumbnailJsonSchema.parse(req.body);
+        imageBuffer = Buffer.from(parsed.dataBase64, 'base64');
+        declaredMimeType = parsed.mimeType;
+        thumbnailStorageKey = parsed.thumbnailStorageKey;
+        syncToYouTube = parsed.syncToYouTube;
+      }
+
+      const result = await this.thumbnailService.uploadThumbnail(
+        authReq.workspaceContext.workspaceId,
+        videoId,
+        {
+          imageBuffer,
+          declaredMimeType,
+          thumbnailStorageKey,
+          syncToYouTube,
+        },
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      sendSuccess(res, result);
     } catch (err) {
       next(err);
     }

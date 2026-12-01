@@ -1,0 +1,259 @@
+import {
+  AuditAction,
+  AuditTarget,
+  JobStatus,
+  QueueName,
+  classifyJobError,
+  computeJobBackoffDelayMs,
+  resolveDefaultRetryPolicy,
+  type CreateBackgroundJobInput,
+  type ListJobsQueryInput,
+} from '@yt-studio/shared';
+import { ConflictError, NotFoundError } from '../errors/app-error.js';
+import { type IBackgroundJobDocument } from '../models/job.model.js';
+import { jobRepository, type IJobRepository } from '../repositories/job.repository.js';
+import { auditService, type IAuditService } from './audit.service.js';
+import { type WorkspaceAuditContext } from './workspace.service.js';
+
+export type SerializedJob = Record<string, unknown>;
+
+export interface JobFailureTransitionResult {
+  job: SerializedJob;
+  willRetry: boolean;
+  delayMs?: number;
+  nextRetryAt?: Date;
+}
+
+function serializeJob(doc: IBackgroundJobDocument): SerializedJob {
+  return (typeof doc.toJSON === 'function' ? doc.toJSON() : doc) as SerializedJob;
+}
+
+export class JobLifecycleService {
+  private readonly jobs: IJobRepository;
+  private readonly audit: IAuditService;
+  private readonly nowProvider: () => Date;
+  private readonly randomFn: () => number;
+
+  constructor(deps?: {
+    jobRepo?: IJobRepository;
+    audit?: IAuditService;
+    nowProvider?: () => Date;
+    randomFn?: () => number;
+  }) {
+    this.jobs = deps?.jobRepo ?? jobRepository;
+    this.audit = deps?.audit ?? auditService;
+    this.nowProvider = deps?.nowProvider ?? (() => new Date());
+    this.randomFn = deps?.randomFn ?? Math.random;
+  }
+
+  public async createTrackedJob(
+    input: CreateBackgroundJobInput,
+    bullJobId?: string,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedJob> {
+    const retryPolicy = resolveDefaultRetryPolicy(input.queueName, input.retryPolicy);
+    const created = await this.jobs.createJob({
+      workspaceId: input.workspaceId,
+      channelId: input.channelId,
+      queueName: input.queueName,
+      jobName: input.jobName,
+      bullJobId,
+      idempotencyKey: input.idempotencyKey,
+      payload: input.payload ?? {},
+      retryPolicy,
+      queuedAt: this.nowProvider(),
+    });
+
+    await this.audit.recordSafe({
+      workspaceId: input.workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.CREATE,
+      targetType: AuditTarget.WORKFLOW,
+      targetId: String(created._id),
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      newState: {
+        queueName: created.queueName,
+        jobName: created.jobName,
+        status: created.status,
+        maxAttempts: retryPolicy.maxAttempts,
+      },
+      metadata: { event: 'JOB_QUEUED' },
+    });
+
+    return serializeJob(created);
+  }
+
+  public async markActive(jobId: string, attemptNumber: number): Promise<SerializedJob> {
+    const updated = await this.jobs.markActive(jobId, attemptNumber, this.nowProvider());
+    if (!updated) {
+      throw new NotFoundError('Background job not found');
+    }
+    return serializeJob(updated);
+  }
+
+  public async reportProgress(
+    jobId: string,
+    progressPercent: number,
+    message?: string,
+  ): Promise<SerializedJob> {
+    const updated = await this.jobs.updateProgress(jobId, progressPercent, message);
+    if (!updated) {
+      throw new NotFoundError('Background job not found');
+    }
+    return serializeJob(updated);
+  }
+
+  public async markCompleted(
+    jobId: string,
+    result?: Record<string, unknown>,
+    durationMs?: number,
+  ): Promise<SerializedJob> {
+    const updated = await this.jobs.markCompleted(
+      jobId,
+      result,
+      durationMs,
+      this.nowProvider(),
+    );
+    if (!updated) {
+      throw new NotFoundError('Background job not found');
+    }
+    return serializeJob(updated);
+  }
+
+  public async handleAttemptFailure(
+    workspaceId: string,
+    jobId: string,
+    error: unknown,
+    attemptNumber: number,
+    durationMs?: number,
+  ): Promise<JobFailureTransitionResult> {
+    const existing = await this.jobs.findByIdInWorkspace(workspaceId, jobId);
+    if (!existing) {
+      throw new NotFoundError('Background job not found in workspace');
+    }
+
+    const classified = classifyJobError(error);
+    const hasRemainingAttempts = attemptNumber < existing.retryPolicy.maxAttempts;
+    const willRetry = classified.retryable && hasRemainingAttempts;
+
+    const now = this.nowProvider();
+    let delayMs: number | undefined;
+    let nextRetryAt: Date | undefined;
+
+    if (willRetry) {
+      delayMs = computeJobBackoffDelayMs(
+        attemptNumber,
+        existing.retryPolicy,
+        this.randomFn,
+      );
+      nextRetryAt = new Date(now.getTime() + delayMs);
+    }
+
+    const nextStatus: JobStatus.RETRYING | JobStatus.FAILED = willRetry
+      ? JobStatus.RETRYING
+      : JobStatus.FAILED;
+
+    const updated = await this.jobs.recordAttemptFailure(
+      jobId,
+      {
+        attemptNumber,
+        errorMessage: classified.message,
+        errorCode: classified.code,
+        retryable: classified.retryable,
+        nextStatus,
+        nextRetryAt,
+        durationMs,
+      },
+      now,
+    );
+
+    if (nextStatus === JobStatus.FAILED) {
+      await this.audit.recordSafe({
+        workspaceId,
+        action: AuditAction.UPDATE,
+        targetType: AuditTarget.WORKFLOW,
+        targetId: jobId,
+        newState: {
+          status: JobStatus.FAILED,
+          attemptsMade: attemptNumber,
+          errorCode: classified.code,
+        },
+        metadata: {
+          event: 'JOB_FAILED_TERMINAL',
+          retryable: classified.retryable,
+        },
+      });
+    }
+
+    return {
+      job: serializeJob(updated ?? existing),
+      willRetry,
+      delayMs,
+      nextRetryAt,
+    };
+  }
+
+  public async requestManualRetry(
+    workspaceId: string,
+    jobId: string,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedJob> {
+    const existing = await this.jobs.findByIdInWorkspace(workspaceId, jobId);
+    if (!existing) {
+      throw new NotFoundError('Background job not found in workspace');
+    }
+    if (existing.status === JobStatus.ACTIVE || existing.status === JobStatus.QUEUED) {
+      throw new ConflictError(`Cannot manually retry job currently in '${existing.status}' state`);
+    }
+
+    const updated = await this.jobs.requeueForRetry(workspaceId, jobId, this.nowProvider());
+    if (!updated) {
+      throw new NotFoundError('Background job not found in workspace');
+    }
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.WORKFLOW,
+      targetId: jobId,
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      previousState: { status: existing.status, attemptsMade: existing.attemptsMade },
+      newState: {
+        status: updated.status,
+        maxAttempts: updated.retryPolicy.maxAttempts,
+      },
+      metadata: { event: 'JOB_MANUAL_RETRY_REQUESTED' },
+    });
+
+    return serializeJob(updated);
+  }
+
+  public async listWorkspaceJobs(
+    workspaceId: string,
+    query: Partial<ListJobsQueryInput> = {},
+  ): Promise<{
+    jobs: SerializedJob[];
+    pagination: { total: number; page: number; limit: number; totalPages: number };
+  }> {
+    const page = await this.jobs.listByWorkspace(workspaceId, query);
+    return {
+      jobs: page.data.map(serializeJob),
+      pagination: {
+        total: page.total,
+        page: page.page,
+        limit: page.limit,
+        totalPages: page.totalPages,
+      },
+    };
+  }
+
+  public async findRetryDueJobs(queueName?: QueueName): Promise<SerializedJob[]> {
+    const docs = await this.jobs.findRetryDueJobs(this.nowProvider(), queueName);
+    return docs.map(serializeJob);
+  }
+}
+
+export const jobLifecycleService = new JobLifecycleService();

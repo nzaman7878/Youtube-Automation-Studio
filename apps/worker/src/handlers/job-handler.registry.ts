@@ -10,6 +10,7 @@ export interface WorkerJobContext {
   jobName: string;
   attemptsMade: number;
   timestamp: number;
+  reportProgress?: (progressPercent: number, message?: string) => Promise<void>;
 }
 
 export interface JobExecutionResult {

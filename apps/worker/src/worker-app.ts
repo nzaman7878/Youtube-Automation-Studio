@@ -18,6 +18,11 @@ import {
   InMemoryQueueDriver,
   WorkerQueueManager,
 } from './queues/queue-manager.js';
+import {
+  InMemoryJobStatusTracker,
+  type IJobStatusTracker,
+  type TrackedWorkerJobState,
+} from './tracking/job-tracker.js';
 
 export type WorkerProcessor = (
   payload: unknown,
@@ -131,6 +136,7 @@ export class WorkerApplication {
   private readonly registry: JobHandlerRegistry;
   private readonly queueManager: WorkerQueueManager;
   private readonly workerFactory: WorkerHandleFactory;
+  private readonly tracker: IJobStatusTracker;
   private readonly workers = new Map<QueueName, ManagedWorkerHandle>();
   private startedAtMs: number | null = null;
   private shuttingDown = false;
@@ -143,9 +149,11 @@ export class WorkerApplication {
     registry?: JobHandlerRegistry;
     queueManager?: WorkerQueueManager;
     workerFactory?: WorkerHandleFactory;
+    tracker?: IJobStatusTracker;
   }) {
     this.appConfig = options?.appConfig ?? config;
     this.registry = options?.registry ?? createDefaultJobHandlerRegistry();
+    this.tracker = options?.tracker ?? new InMemoryJobStatusTracker();
 
     const isTestEnv = this.appConfig.NODE_ENV === 'test';
     const redisOptions = getWorkerRedisOptions(this.appConfig);
@@ -169,6 +177,10 @@ export class WorkerApplication {
     return this.queueManager;
   }
 
+  public getTracker(): IJobStatusTracker {
+    return this.tracker;
+  }
+
   public getWorker(queueName: QueueName): ManagedWorkerHandle | undefined {
     return this.workers.get(queueName);
   }
@@ -187,13 +199,109 @@ export class WorkerApplication {
       }
 
       const def = QUEUE_DEFINITIONS[queueName];
-      const handle = this.workerFactory(queueName, def.concurrency, (payload, ctx) =>
-        this.registry.dispatch(queueName, payload, ctx),
-      );
+      const handle = this.workerFactory(queueName, def.concurrency, async (payload, ctx) => {
+        const startedAt = Date.now();
+        const attemptNumber = Math.max(1, ctx.attemptsMade);
+        await this.tracker.markActive(ctx.jobId, attemptNumber);
+
+        try {
+          const result = await this.registry.dispatch(queueName, payload, {
+            ...ctx,
+            reportProgress: async (percent, message) => {
+              await this.tracker.reportProgress(ctx.jobId, percent, message);
+            },
+          });
+          await this.tracker.markCompleted(
+            ctx.jobId,
+            result.output,
+            Date.now() - startedAt,
+          );
+          return result;
+        } catch (err) {
+          await this.tracker.recordFailure(
+            ctx.jobId,
+            err,
+            attemptNumber,
+            Date.now() - startedAt,
+          );
+          throw err;
+        }
+      });
       this.workers.set(queueName, handle);
     }
 
     return this.getHealth();
+  }
+
+  /**
+   * Executes an enqueued job through registered handlers with retry backoff & lifecycle tracking.
+   */
+  public async runTrackedAttempts(params: {
+    jobId: string;
+    workspaceId: string;
+    queueName: QueueName;
+    jobName: string;
+    payload: Record<string, unknown>;
+    maxAttempts?: number;
+    baseDelayMs?: number;
+    sleepFn?: (ms: number) => Promise<void>;
+  }): Promise<TrackedWorkerJobState> {
+    await this.tracker.registerJob({
+      jobId: params.jobId,
+      workspaceId: params.workspaceId,
+      queueName: params.queueName,
+      jobName: params.jobName,
+      retryPolicy: {
+        ...(params.maxAttempts !== undefined ? { maxAttempts: params.maxAttempts } : {}),
+        ...(params.baseDelayMs !== undefined ? { baseDelayMs: params.baseDelayMs } : {}),
+      },
+    });
+
+    const sleep = params.sleepFn ?? (async () => {});
+    let attempt = 1;
+
+    while (true) {
+      const startedAt = Date.now();
+      await this.tracker.markActive(params.jobId, attempt);
+      try {
+        const res = await this.registry.dispatch(params.queueName, params.payload, {
+          jobId: params.jobId,
+          queueName: params.queueName,
+          jobName: params.jobName,
+          attemptsMade: attempt,
+          timestamp: startedAt,
+          reportProgress: async (percent, message) => {
+            await this.tracker.reportProgress(params.jobId, percent, message);
+          },
+        });
+        await this.tracker.markCompleted(
+          params.jobId,
+          res.output,
+          Date.now() - startedAt,
+        );
+        break;
+      } catch (err) {
+        const outcome = await this.tracker.recordFailure(
+          params.jobId,
+          err,
+          attempt,
+          Date.now() - startedAt,
+        );
+        if (!outcome.willRetry) {
+          break;
+        }
+        if (outcome.delayMs && outcome.delayMs > 0) {
+          await sleep(outcome.delayMs);
+        }
+        attempt += 1;
+      }
+    }
+
+    const finalState = await this.tracker.getJobState(params.jobId);
+    if (!finalState) {
+      throw new Error(`Tracked job state missing for '${params.jobId}'`);
+    }
+    return finalState;
   }
 
   public getHealth(): WorkerHealthSnapshot {

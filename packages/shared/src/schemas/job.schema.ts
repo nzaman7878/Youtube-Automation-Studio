@@ -1,0 +1,193 @@
+import { z } from 'zod';
+import { QUEUE_DEFINITIONS, QueueName } from '../config/queues.js';
+
+export enum JobStatus {
+  QUEUED = 'QUEUED',
+  ACTIVE = 'ACTIVE',
+  COMPLETED = 'COMPLETED',
+  FAILED = 'FAILED',
+  RETRYING = 'RETRYING',
+  DEAD_LETTER = 'DEAD_LETTER',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum BackoffStrategy {
+  EXPONENTIAL = 'EXPONENTIAL',
+  FIXED = 'FIXED',
+}
+
+export const JobStatusSchema = z.nativeEnum(JobStatus);
+export const BackoffStrategySchema = z.nativeEnum(BackoffStrategy);
+export const QueueNameSchema = z.nativeEnum(QueueName);
+
+export const JobRetryPolicySchema = z.object({
+  maxAttempts: z.number().int().min(1).max(20).default(3),
+  backoffStrategy: BackoffStrategySchema.default(BackoffStrategy.EXPONENTIAL),
+  baseDelayMs: z.number().int().min(0).max(300_000).default(3000),
+  maxDelayMs: z.number().int().min(0).max(3_600_000).default(300_000),
+  jitter: z.boolean().default(true),
+});
+
+export const JobAttemptLogSchema = z.object({
+  attemptNumber: z.number().int().positive(),
+  startedAt: z.date(),
+  finishedAt: z.date().optional(),
+  durationMs: z.number().nonnegative().optional(),
+  status: z.enum(['SUCCEEDED', 'FAILED']),
+  errorMessage: z.string().optional(),
+  errorCode: z.string().optional(),
+  retryable: z.boolean().default(true),
+  scheduledRetryAt: z.date().optional(),
+});
+
+export const BackgroundJobSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string().trim().min(1),
+  channelId: z.string().trim().min(1).optional(),
+  queueName: QueueNameSchema,
+  jobName: z.string().trim().min(1).max(120),
+  bullJobId: z.string().optional(),
+  idempotencyKey: z.string().optional(),
+  status: JobStatusSchema.default(JobStatus.QUEUED),
+  progressPercent: z.number().min(0).max(100).default(0),
+  progressMessage: z.string().max(500).optional(),
+  payload: z.record(z.unknown()).default({}),
+  result: z.record(z.unknown()).optional(),
+  retryPolicy: JobRetryPolicySchema,
+  attemptsMade: z.number().int().nonnegative().default(0),
+  attemptLogs: z.array(JobAttemptLogSchema).default([]),
+  lastError: z.string().optional(),
+  lastErrorCode: z.string().optional(),
+  nextRetryAt: z.date().optional(),
+  queuedAt: z.date(),
+  startedAt: z.date().optional(),
+  completedAt: z.date().optional(),
+  failedAt: z.date().optional(),
+  isDeleted: z.boolean().default(false),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
+
+export const CreateBackgroundJobSchema = z.object({
+  workspaceId: z.string().trim().min(1, 'workspaceId is required'),
+  channelId: z.string().trim().min(1).optional(),
+  queueName: QueueNameSchema,
+  jobName: z.string().trim().min(1, 'jobName is required').max(120),
+  payload: z.record(z.unknown()).default({}),
+  idempotencyKey: z.string().trim().min(1).optional(),
+  retryPolicy: JobRetryPolicySchema.partial().optional(),
+});
+
+export const ListJobsQuerySchema = z.object({
+  queueName: QueueNameSchema.optional(),
+  status: JobStatusSchema.optional(),
+  channelId: z.string().trim().min(1).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type JobRetryPolicy = z.infer<typeof JobRetryPolicySchema>;
+export type JobAttemptLog = z.infer<typeof JobAttemptLogSchema>;
+export type BackgroundJob = z.infer<typeof BackgroundJobSchema>;
+export type CreateBackgroundJobInput = z.infer<typeof CreateBackgroundJobSchema>;
+export type ListJobsQueryInput = z.infer<typeof ListJobsQuerySchema>;
+
+export function resolveDefaultRetryPolicy(
+  queueName: QueueName,
+  overrides?: Partial<JobRetryPolicy>,
+): JobRetryPolicy {
+  const queueDef = QUEUE_DEFINITIONS[queueName];
+  return JobRetryPolicySchema.parse({
+    maxAttempts: overrides?.maxAttempts ?? queueDef.defaultAttempts,
+    backoffStrategy: overrides?.backoffStrategy ?? BackoffStrategy.EXPONENTIAL,
+    baseDelayMs: overrides?.baseDelayMs ?? queueDef.backoffDelayMs,
+    maxDelayMs: overrides?.maxDelayMs ?? 300_000,
+    jitter: overrides?.jitter ?? true,
+  });
+}
+
+/**
+ * Computes retry backoff delay in milliseconds for a failed 1-indexed attempt.
+ * Exponential formula: min(maxDelayMs, baseDelayMs * 2^(attemptNumber - 1)), optionally jittered 50%-100%.
+ */
+export function computeJobBackoffDelayMs(
+  attemptNumber: number,
+  policy: Pick<JobRetryPolicy, 'backoffStrategy' | 'baseDelayMs' | 'maxDelayMs' | 'jitter'>,
+  randomFn: () => number = Math.random,
+): number {
+  if (policy.baseDelayMs <= 0) {
+    return 0;
+  }
+
+  const exponent = Math.max(0, attemptNumber - 1);
+  const raw =
+    policy.backoffStrategy === BackoffStrategy.FIXED
+      ? policy.baseDelayMs
+      : policy.baseDelayMs * Math.pow(2, exponent);
+
+  const capped = Math.min(policy.maxDelayMs, raw);
+  if (!policy.jitter) {
+    return Math.round(capped);
+  }
+
+  const clampedRand = Math.max(0, Math.min(1, randomFn()));
+  return Math.round(capped * (0.5 + clampedRand * 0.5));
+}
+
+export interface ClassifiedJobError {
+  message: string;
+  code: string;
+  retryable: boolean;
+}
+
+const NON_RETRYABLE_ERROR_CODES = new Set([
+  'VALIDATION_ERROR',
+  'BAD_REQUEST',
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'CONFLICT',
+  'OAUTH_TOKEN_REVOKED',
+  'NON_RETRYABLE_JOB_ERROR',
+]);
+
+/**
+ * Classifies thrown errors so deterministic validation/auth failures fail fast without pointless retries.
+ */
+export function classifyJobError(error: unknown): ClassifiedJobError {
+  if (error instanceof Error) {
+    const record = error as Error & {
+      code?: unknown;
+      statusCode?: unknown;
+      retryable?: unknown;
+    };
+
+    const code =
+      typeof record.code === 'string' && record.code.trim().length > 0
+        ? record.code.trim()
+        : 'WORKER_EXECUTION_ERROR';
+
+    if (typeof record.retryable === 'boolean') {
+      return { message: error.message, code, retryable: record.retryable };
+    }
+
+    if (NON_RETRYABLE_ERROR_CODES.has(code)) {
+      return { message: error.message, code, retryable: false };
+    }
+
+    if (typeof record.statusCode === 'number') {
+      const s = record.statusCode;
+      if (s === 400 || s === 401 || s === 403 || s === 404 || s === 409 || s === 422) {
+        return { message: error.message, code, retryable: false };
+      }
+    }
+
+    return { message: error.message, code, retryable: true };
+  }
+
+  return {
+    message: typeof error === 'string' ? error : 'Unknown job execution error',
+    code: 'WORKER_EXECUTION_ERROR',
+    retryable: true,
+  };
+}

@@ -216,6 +216,73 @@ export type DiscardDlqInput = z.infer<typeof DiscardDlqRequestSchema>;
 export type TriggerScheduleInput = z.infer<typeof TriggerScheduleRequestSchema>;
 export type SeedSchedulesInput = z.infer<typeof SeedSchedulesRequestSchema>;
 
+export const ObservabilityQuerySchema = z.object({
+  staleMinutes: z.coerce.number().int().min(1).max(1440).default(15),
+});
+
+export type ObservabilityQueryInput = z.infer<typeof ObservabilityQuerySchema>;
+
+export type ObservabilityHealthStatus = 'healthy' | 'degraded' | 'critical';
+
+export interface ErrorCodeCount {
+  errorCode: string;
+  count: number;
+  lastOccurredAt?: string;
+}
+
+export interface StaleActiveJobInfo {
+  id: string;
+  queueName: QueueName;
+  jobName: string;
+  startedAt: string;
+  ageMs: number;
+}
+
+export interface QueueObservabilityMetric extends QueueDashboardMetric {
+  avgExecutionMs: number;
+  maxExecutionMs: number;
+  avgQueueWaitMs: number;
+  successRatePercent: number;
+  failureRatePercent: number;
+}
+
+export interface ObservabilityAlert {
+  severity: 'WARNING' | 'CRITICAL';
+  code: string;
+  message: string;
+  queueName?: QueueName;
+}
+
+export interface WorkspaceQueueObservabilityReport {
+  workspaceId: string;
+  generatedAt: string;
+  status: ObservabilityHealthStatus;
+  staleThresholdMinutes: number;
+  totals: {
+    totalJobs: number;
+    queued: number;
+    active: number;
+    retrying: number;
+    completed: number;
+    failed: number;
+    deadLetter: number;
+    cancelled: number;
+    successRatePercent: number;
+    failureRatePercent: number;
+    avgExecutionMs: number;
+    avgQueueWaitMs: number;
+  };
+  dlq: JobDashboardSummary['dlq'];
+  schedules: JobDashboardSummary['schedules'];
+  realtime: {
+    activeSseConnections: number;
+  };
+  staleActiveJobs: StaleActiveJobInfo[];
+  topErrorCodes: ErrorCodeCount[];
+  queues: QueueObservabilityMetric[];
+  alerts: ObservabilityAlert[];
+}
+
 export function resolveDefaultRetryPolicy(
   queueName: QueueName,
   overrides?: Partial<JobRetryPolicy>,

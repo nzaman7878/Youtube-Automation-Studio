@@ -2,9 +2,11 @@ import { type QueryFilter } from 'mongoose';
 import {
   JobStatus,
   QueueName,
+  type ErrorCodeCount,
   type JobRetryPolicy,
   type JobStatusCounts,
   type ListJobsQueryInput,
+  type StaleActiveJobInfo,
 } from '@yt-studio/shared';
 import { BaseRepository, type PaginatedResult } from './base.repository.js';
 import {
@@ -54,6 +56,135 @@ export function createEmptyJobStatusCounts(): JobStatusCounts {
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export interface QueueTimingStat {
+  executionSumMs: number;
+  executionCount: number;
+  maxExecutionMs: number;
+  queueWaitSumMs: number;
+  queueWaitCount: number;
+}
+
+export interface WorkspaceObservabilityDetails {
+  byQueueTiming: Record<QueueName, QueueTimingStat>;
+  staleActiveJobs: StaleActiveJobInfo[];
+  topErrorCodes: ErrorCodeCount[];
+}
+
+export function computeObservabilityDetailsFromDocs(
+  docs: Array<
+    Pick<
+      IBackgroundJobDocument,
+      | '_id'
+      | 'workspaceId'
+      | 'queueName'
+      | 'jobName'
+      | 'status'
+      | 'queuedAt'
+      | 'startedAt'
+      | 'completedAt'
+      | 'lastErrorCode'
+      | 'updatedAt'
+      | 'attemptLogs'
+      | 'isDeleted'
+    >
+  >,
+  workspaceId: string,
+  staleBefore: Date,
+  now: Date,
+): WorkspaceObservabilityDetails {
+  const byQueueTiming = Object.values(QueueName).reduce(
+    (acc, q) => {
+      acc[q] = {
+        executionSumMs: 0,
+        executionCount: 0,
+        maxExecutionMs: 0,
+        queueWaitSumMs: 0,
+        queueWaitCount: 0,
+      };
+      return acc;
+    },
+    {} as Record<QueueName, QueueTimingStat>,
+  );
+
+  const staleActiveJobs: StaleActiveJobInfo[] = [];
+  const errorMap = new Map<string, { count: number; lastOccurredAtMs: number }>();
+
+  for (const job of docs) {
+    if (job.workspaceId !== workspaceId || job.isDeleted) {
+      continue;
+    }
+
+    const stat = byQueueTiming[job.queueName];
+    if (stat) {
+      if (job.startedAt && job.queuedAt) {
+        const waitMs = Math.max(0, job.startedAt.getTime() - job.queuedAt.getTime());
+        stat.queueWaitSumMs += waitMs;
+        stat.queueWaitCount += 1;
+      }
+
+      const durations = (job.attemptLogs ?? [])
+        .map((a) => a.durationMs)
+        .filter((d): d is number => typeof d === 'number' && Number.isFinite(d) && d >= 0);
+
+      if (durations.length > 0) {
+        const lastDuration = durations[durations.length - 1]!;
+        stat.executionSumMs += lastDuration;
+        stat.executionCount += 1;
+        stat.maxExecutionMs = Math.max(stat.maxExecutionMs, lastDuration);
+      } else if (job.completedAt && job.startedAt) {
+        const durationMs = Math.max(0, job.completedAt.getTime() - job.startedAt.getTime());
+        stat.executionSumMs += durationMs;
+        stat.executionCount += 1;
+        stat.maxExecutionMs = Math.max(stat.maxExecutionMs, durationMs);
+      }
+    }
+
+    if (job.status === JobStatus.ACTIVE) {
+      const refTime = job.startedAt ?? job.queuedAt;
+      if (refTime && refTime.getTime() <= staleBefore.getTime()) {
+        staleActiveJobs.push({
+          id: String(job._id),
+          queueName: job.queueName,
+          jobName: job.jobName,
+          startedAt: refTime.toISOString(),
+          ageMs: Math.max(0, now.getTime() - refTime.getTime()),
+        });
+      }
+    }
+
+    if (
+      job.lastErrorCode &&
+      (job.status === JobStatus.FAILED ||
+        job.status === JobStatus.RETRYING ||
+        job.status === JobStatus.DEAD_LETTER)
+    ) {
+      const occurredAtMs = job.updatedAt ? job.updatedAt.getTime() : now.getTime();
+      const prev = errorMap.get(job.lastErrorCode);
+      if (prev) {
+        prev.count += 1;
+        prev.lastOccurredAtMs = Math.max(prev.lastOccurredAtMs, occurredAtMs);
+      } else {
+        errorMap.set(job.lastErrorCode, { count: 1, lastOccurredAtMs: occurredAtMs });
+      }
+    }
+  }
+
+  const topErrorCodes: ErrorCodeCount[] = Array.from(errorMap.entries())
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, 10)
+    .map(([errorCode, info]) => ({
+      errorCode,
+      count: info.count,
+      lastOccurredAt: new Date(info.lastOccurredAtMs).toISOString(),
+    }));
+
+  return {
+    byQueueTiming,
+    staleActiveJobs: staleActiveJobs.sort((a, b) => b.ageMs - a.ageMs),
+    topErrorCodes,
+  };
 }
 
 export interface IJobRepository {
@@ -109,6 +240,11 @@ export interface IJobRepository {
   ): Promise<IBackgroundJobDocument | null>;
   findRetryDueJobs(asOf: Date, queueName?: QueueName): Promise<IBackgroundJobDocument[]>;
   getWorkspaceJobMetrics(workspaceId: string): Promise<WorkspaceJobMetricsResult>;
+  getWorkspaceObservabilityDetails(
+    workspaceId: string,
+    staleBefore: Date,
+    now?: Date,
+  ): Promise<WorkspaceObservabilityDetails>;
 }
 
 export class JobRepository
@@ -416,6 +552,33 @@ export class JobRepository
     }
 
     return { total, byStatus, byQueue };
+  }
+
+  public async getWorkspaceObservabilityDetails(
+    workspaceId: string,
+    staleBefore: Date,
+    now: Date = new Date(),
+  ): Promise<WorkspaceObservabilityDetails> {
+    const docs = await this.model
+      .find(
+        { workspaceId, isDeleted: false },
+        {
+          workspaceId: 1,
+          queueName: 1,
+          jobName: 1,
+          status: 1,
+          queuedAt: 1,
+          startedAt: 1,
+          completedAt: 1,
+          lastErrorCode: 1,
+          updatedAt: 1,
+          attemptLogs: 1,
+          isDeleted: 1,
+        },
+      )
+      .exec();
+
+    return computeObservabilityDetailsFromDocs(docs, workspaceId, staleBefore, now);
   }
 }
 

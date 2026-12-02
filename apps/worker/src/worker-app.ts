@@ -24,6 +24,10 @@ import {
   type IJobStatusTracker,
   type TrackedWorkerJobState,
 } from './tracking/job-tracker.js';
+import {
+  WorkerQueueMetricsCollector,
+  type WorkerObservabilitySnapshot,
+} from './observability/queue-metrics.js';
 
 export type WorkerProcessor = (
   payload: unknown,
@@ -138,6 +142,7 @@ export class WorkerApplication {
   private readonly queueManager: WorkerQueueManager;
   private readonly workerFactory: WorkerHandleFactory;
   private readonly tracker: IJobStatusTracker;
+  private readonly metrics: WorkerQueueMetricsCollector;
   private readonly workers = new Map<QueueName, ManagedWorkerHandle>();
   private startedAtMs: number | null = null;
   private shuttingDown = false;
@@ -151,10 +156,12 @@ export class WorkerApplication {
     queueManager?: WorkerQueueManager;
     workerFactory?: WorkerHandleFactory;
     tracker?: IJobStatusTracker;
+    metrics?: WorkerQueueMetricsCollector;
   }) {
     this.appConfig = options?.appConfig ?? config;
     this.registry = options?.registry ?? createDefaultJobHandlerRegistry();
     this.tracker = options?.tracker ?? new InMemoryJobStatusTracker();
+    this.metrics = options?.metrics ?? new WorkerQueueMetricsCollector();
 
     const isTestEnv = this.appConfig.NODE_ENV === 'test';
     const redisOptions = getWorkerRedisOptions(this.appConfig);
@@ -212,18 +219,19 @@ export class WorkerApplication {
               await this.tracker.reportProgress(ctx.jobId, percent, message);
             },
           });
-          await this.tracker.markCompleted(
-            ctx.jobId,
-            result.output,
-            Date.now() - startedAt,
-          );
+          const durationMs = Date.now() - startedAt;
+          await this.tracker.markCompleted(ctx.jobId, result.output, durationMs);
+          this.metrics.recordSuccess(queueName, durationMs);
           return result;
         } catch (err) {
-          await this.tracker.recordFailure(
-            ctx.jobId,
-            err,
-            attemptNumber,
-            Date.now() - startedAt,
+          const durationMs = Date.now() - startedAt;
+          const classified = classifyJobError(err);
+          await this.tracker.recordFailure(ctx.jobId, err, attemptNumber, durationMs);
+          this.metrics.recordFailure(
+            queueName,
+            durationMs,
+            classified.code,
+            classified.message,
           );
           throw err;
         }
@@ -278,22 +286,27 @@ export class WorkerApplication {
             await this.tracker.reportProgress(params.jobId, percent, message);
           },
         });
-        await this.tracker.markCompleted(
-          params.jobId,
-          res.output,
-          Date.now() - startedAt,
-        );
+        const durationMs = Date.now() - startedAt;
+        await this.tracker.markCompleted(params.jobId, res.output, durationMs);
+        this.metrics.recordSuccess(params.queueName, durationMs);
         break;
       } catch (err) {
+        const durationMs = Date.now() - startedAt;
+        const classified = classifyJobError(err);
         const outcome = await this.tracker.recordFailure(
           params.jobId,
           err,
           attempt,
-          Date.now() - startedAt,
+          durationMs,
+        );
+        this.metrics.recordFailure(
+          params.queueName,
+          durationMs,
+          classified.code,
+          classified.message,
         );
         if (!outcome.willRetry) {
           terminalFailure = true;
-          const classified = classifyJobError(err);
           const stateBeforeDlq = await this.tracker.getJobState(params.jobId);
           const dlqPayload: Record<string, unknown> = {
             workspaceId: params.workspaceId,
@@ -314,6 +327,7 @@ export class WorkerApplication {
             dlqPayload,
           );
           await this.tracker.markDeadLettered(params.jobId);
+          this.metrics.recordDeadLetter(params.queueName);
           if (params.onDeadLetter) {
             await params.onDeadLetter(dlqPayload);
           }
@@ -354,6 +368,15 @@ export class WorkerApplication {
         port: redis.port,
       },
     };
+  }
+
+  public getMetricsCollector(): WorkerQueueMetricsCollector {
+    return this.metrics;
+  }
+
+  public getObservabilitySnapshot(): WorkerObservabilitySnapshot {
+    const health = this.getHealth();
+    return this.metrics.getSnapshot(health.status, health.uptimeMs);
   }
 
   public async shutdown(signal = 'SIGTERM'): Promise<void> {

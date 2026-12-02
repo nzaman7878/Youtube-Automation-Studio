@@ -7,6 +7,7 @@ import {
   type ListDlqQueryInput,
   type ListJobsQueryInput,
   type ListScheduledTasksQueryInput,
+  type ObservabilityQueryInput,
   type RealtimeStreamQueryInput,
   type ReplayDlqInput,
   type SeedSchedulesInput,
@@ -121,6 +122,48 @@ export class JobDashboardController {
         eventTypes: parseRealtimeEventFilter(query.events),
         lastEventId: lastEventIdHeader ?? query.lastEventId,
       });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public getObservability = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ObservabilityQueryInput>).validatedQuery ?? {
+          staleMinutes: 15,
+        };
+      const observability = await this.dashboard.getObservabilityReport(
+        getWorkspaceContextId(req),
+        query.staleMinutes,
+      );
+      sendSuccess(res, { observability });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public getPrometheusMetrics = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ObservabilityQueryInput>).validatedQuery ?? {
+          staleMinutes: 15,
+        };
+      const metrics = await this.dashboard.renderPrometheusMetrics(
+        getWorkspaceContextId(req),
+        query.staleMinutes,
+      );
+      res.status(200);
+      res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+      res.send(metrics);
     } catch (err) {
       next(err);
     }

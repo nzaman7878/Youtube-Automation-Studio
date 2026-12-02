@@ -7,6 +7,7 @@ import {
   ListJobsQuerySchema,
   ListScheduledTasksQuerySchema,
   ManualRetryJobRequestSchema,
+  ObservabilityQuerySchema,
   Permission,
   RealtimeStreamQuerySchema,
   ReplayDlqRequestSchema,
@@ -46,6 +47,24 @@ export function createJobsRouter(
     workspaceMemberGuard,
     requirePermission(Permission.WORKFLOW_READ),
     controller.getSummary,
+  );
+
+  router.get(
+    '/observability',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ObservabilityQuerySchema),
+    controller.getObservability,
+  );
+
+  router.get(
+    '/metrics',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ObservabilityQuerySchema),
+    controller.getPrometheusMetrics,
   );
 
   router.get(

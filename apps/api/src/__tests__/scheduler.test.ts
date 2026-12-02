@@ -22,6 +22,7 @@ import {
   type IBackgroundJobDocument,
 } from '../models/job.model.js';
 import {
+  computeObservabilityDetailsFromDocs,
   createEmptyJobStatusCounts,
   type CreateBackgroundJobRecord,
   type IJobRepository,
@@ -196,6 +197,13 @@ class InMemoryJobRepository implements IJobRepository {
         {} as Record<QueueName, { total: number; byStatus: ReturnType<typeof createEmptyJobStatusCounts> }>,
       ),
     };
+  }
+  public async getWorkspaceObservabilityDetails(
+    workspaceId: string,
+    staleBefore: Date,
+    now: Date = new Date(),
+  ) {
+    return computeObservabilityDetailsFromDocs(this.jobs, workspaceId, staleBefore, now);
   }
 }
 

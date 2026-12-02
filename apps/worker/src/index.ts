@@ -8,6 +8,7 @@ export * from './handlers/job-handler.registry.js';
 export * from './queues/queue-manager.js';
 export * from './scheduler/cron-scheduler.js';
 export * from './tracking/job-tracker.js';
+export * from './observability/queue-metrics.js';
 export * from './worker-app.js';
 
 export interface WorkerJobPayload {

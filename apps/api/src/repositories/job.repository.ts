@@ -3,6 +3,7 @@ import {
   JobStatus,
   QueueName,
   type JobRetryPolicy,
+  type JobStatusCounts,
   type ListJobsQueryInput,
 } from '@yt-studio/shared';
 import { BaseRepository, type PaginatedResult } from './base.repository.js';
@@ -31,6 +32,28 @@ export interface RecordJobAttemptFailureInput {
   nextStatus: JobStatus.RETRYING | JobStatus.FAILED | JobStatus.DEAD_LETTER;
   nextRetryAt?: Date;
   durationMs?: number;
+}
+
+export interface WorkspaceJobMetricsResult {
+  total: number;
+  byStatus: JobStatusCounts;
+  byQueue: Record<QueueName, { total: number; byStatus: JobStatusCounts }>;
+}
+
+export function createEmptyJobStatusCounts(): JobStatusCounts {
+  return {
+    [JobStatus.QUEUED]: 0,
+    [JobStatus.ACTIVE]: 0,
+    [JobStatus.COMPLETED]: 0,
+    [JobStatus.FAILED]: 0,
+    [JobStatus.RETRYING]: 0,
+    [JobStatus.DEAD_LETTER]: 0,
+    [JobStatus.CANCELLED]: 0,
+  };
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export interface IJobRepository {
@@ -73,12 +96,19 @@ export interface IJobRepository {
     jobId: string,
     now?: Date,
   ): Promise<IBackgroundJobDocument | null>;
+  markCancelledInWorkspace(
+    workspaceId: string,
+    jobId: string,
+    reason?: string,
+    now?: Date,
+  ): Promise<IBackgroundJobDocument | null>;
   markDeadLettered(
     workspaceId: string,
     jobId: string,
     now?: Date,
   ): Promise<IBackgroundJobDocument | null>;
   findRetryDueJobs(asOf: Date, queueName?: QueueName): Promise<IBackgroundJobDocument[]>;
+  getWorkspaceJobMetrics(workspaceId: string): Promise<WorkspaceJobMetricsResult>;
 }
 
 export class JobRepository
@@ -143,6 +173,17 @@ export class JobRepository
     }
     if (query.channelId) {
       filter.channelId = query.channelId;
+    }
+    if (query.jobName) {
+      filter.jobName = query.jobName;
+    }
+    if (query.search) {
+      const pattern = new RegExp(escapeRegExp(query.search), 'i');
+      filter.$or = [
+        { jobName: pattern },
+        { lastError: pattern },
+        { idempotencyKey: pattern },
+      ];
     }
 
     return this.findMany(filter, {
@@ -283,6 +324,26 @@ export class JobRepository
     return existing.save();
   }
 
+  public async markCancelledInWorkspace(
+    workspaceId: string,
+    jobId: string,
+    reason?: string,
+    now: Date = new Date(),
+  ): Promise<IBackgroundJobDocument | null> {
+    const existing = await this.findByIdInWorkspace(workspaceId, jobId);
+    if (!existing) {
+      return null;
+    }
+
+    existing.status = JobStatus.CANCELLED;
+    existing.nextRetryAt = undefined;
+    existing.failedAt = now;
+    if (reason) {
+      existing.progressMessage = `Cancelled: ${reason}`;
+    }
+    return existing.save();
+  }
+
   public async markDeadLettered(
     workspaceId: string,
     jobId: string,
@@ -312,6 +373,49 @@ export class JobRepository
     }
 
     return this.model.find(filter).sort({ nextRetryAt: 1 }).exec();
+  }
+
+  public async getWorkspaceJobMetrics(workspaceId: string): Promise<WorkspaceJobMetricsResult> {
+    const byStatus = createEmptyJobStatusCounts();
+    const byQueue = Object.values(QueueName).reduce(
+      (acc, queueName) => {
+        acc[queueName] = { total: 0, byStatus: createEmptyJobStatusCounts() };
+        return acc;
+      },
+      {} as Record<QueueName, { total: number; byStatus: JobStatusCounts }>,
+    );
+
+    const rows = await this.model
+      .aggregate<{
+        _id: { queueName: QueueName; status: JobStatus };
+        count: number;
+      }>([
+        { $match: { workspaceId, isDeleted: false } },
+        {
+          $group: {
+            _id: { queueName: '$queueName', status: '$status' },
+            count: { $sum: 1 },
+          },
+        },
+      ])
+      .exec();
+
+    let total = 0;
+    for (const row of rows) {
+      const count = row.count ?? 0;
+      const queueName = row._id.queueName;
+      const status = row._id.status;
+      total += count;
+      if (status in byStatus) {
+        byStatus[status] += count;
+      }
+      if (queueName in byQueue && status in byQueue[queueName].byStatus) {
+        byQueue[queueName].total += count;
+        byQueue[queueName].byStatus[status] += count;
+      }
+    }
+
+    return { total, byStatus, byQueue };
   }
 }
 

@@ -12,6 +12,7 @@ import {
   type IBackgroundJobDocument,
 } from '../models/job.model.js';
 import {
+  createEmptyJobStatusCounts,
   type CreateBackgroundJobRecord,
   type IJobRepository,
 } from '../repositories/job.repository.js';
@@ -95,11 +96,27 @@ class InMemoryJobRepository implements IJobRepository {
   public async requeueForRetry() {
     return null;
   }
+  public async markCancelledInWorkspace() {
+    return null;
+  }
   public async markDeadLettered() {
     return null;
   }
   public async findRetryDueJobs() {
     return [];
+  }
+  public async getWorkspaceJobMetrics() {
+    return {
+      total: 0,
+      byStatus: createEmptyJobStatusCounts(),
+      byQueue: Object.values(QueueName).reduce(
+        (acc, q) => {
+          acc[q] = { total: 0, byStatus: createEmptyJobStatusCounts() };
+          return acc;
+        },
+        {} as Record<QueueName, { total: number; byStatus: ReturnType<typeof createEmptyJobStatusCounts> }>,
+      ),
+    };
   }
 }
 
@@ -151,6 +168,9 @@ class InMemoryScheduledTaskRepository implements IScheduledTaskRepository {
   }
   public async softDeleteInWorkspace() {
     return null;
+  }
+  public async countEnabledSummaryInWorkspace() {
+    return { enabled: 0, disabled: 0, total: 0 };
   }
 }
 

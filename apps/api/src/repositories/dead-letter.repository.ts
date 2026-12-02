@@ -26,6 +26,13 @@ export interface CreateDeadLetterRecord {
   deadLetteredAt?: Date;
 }
 
+export interface DeadLetterStatusSummary {
+  pendingReview: number;
+  replayed: number;
+  discarded: number;
+  total: number;
+}
+
 export interface IDeadLetterRepository {
   upsertEntry(data: CreateDeadLetterRecord): Promise<IDeadLetterDocument>;
   findByIdInWorkspace(
@@ -40,6 +47,7 @@ export interface IDeadLetterRepository {
     workspaceId: string,
     query?: Partial<ListDlqQueryInput>,
   ): Promise<PaginatedResult<IDeadLetterDocument>>;
+  countByStatusInWorkspace(workspaceId: string): Promise<DeadLetterStatusSummary>;
   markAlertDispatched(dlqId: string): Promise<void>;
   markReplayed(
     workspaceId: string,
@@ -185,6 +193,34 @@ export class DeadLetterRepository
     existing.resolvedAt = now;
     existing.resolutionNote = note;
     return existing.save();
+  }
+
+  public async countByStatusInWorkspace(
+    workspaceId: string,
+  ): Promise<DeadLetterStatusSummary> {
+    const rows = await this.model
+      .aggregate<{ _id: 'PENDING_REVIEW' | 'REPLAYED' | 'DISCARDED'; count: number }>([
+        { $match: { workspaceId, isDeleted: false } },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ])
+      .exec();
+
+    const summary: DeadLetterStatusSummary = {
+      pendingReview: 0,
+      replayed: 0,
+      discarded: 0,
+      total: 0,
+    };
+
+    for (const row of rows) {
+      const count = row.count ?? 0;
+      summary.total += count;
+      if (row._id === 'PENDING_REVIEW') summary.pendingReview += count;
+      if (row._id === 'REPLAYED') summary.replayed += count;
+      if (row._id === 'DISCARDED') summary.discarded += count;
+    }
+
+    return summary;
   }
 }
 

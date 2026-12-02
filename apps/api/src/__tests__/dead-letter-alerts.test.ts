@@ -22,6 +22,7 @@ import {
   type IBackgroundJobDocument,
 } from '../models/job.model.js';
 import {
+  createEmptyJobStatusCounts,
   type CreateBackgroundJobRecord,
   type IJobRepository,
   type RecordJobAttemptFailureInput,
@@ -102,6 +103,9 @@ class InMemoryJobRepository implements IJobRepository {
     }
     return existing;
   }
+  public async markCancelledInWorkspace() {
+    return null;
+  }
   public async markDeadLettered(workspaceId: string, jobId: string, now: Date = new Date()) {
     const existing = await this.findByIdInWorkspace(workspaceId, jobId);
     if (!existing) return null;
@@ -111,6 +115,19 @@ class InMemoryJobRepository implements IJobRepository {
   }
   public async findRetryDueJobs() {
     return [];
+  }
+  public async getWorkspaceJobMetrics() {
+    return {
+      total: 0,
+      byStatus: createEmptyJobStatusCounts(),
+      byQueue: Object.values(QueueName).reduce(
+        (acc, q) => {
+          acc[q] = { total: 0, byStatus: createEmptyJobStatusCounts() };
+          return acc;
+        },
+        {} as Record<QueueName, { total: number; byStatus: ReturnType<typeof createEmptyJobStatusCounts> }>,
+      ),
+    };
   }
 }
 
@@ -219,6 +236,16 @@ class InMemoryDeadLetterRepository implements IDeadLetterRepository {
     existing.resolvedAt = now;
     existing.resolutionNote = note;
     return existing;
+  }
+
+  public async countByStatusInWorkspace(workspaceId: string) {
+    const entries = this.entries.filter((e) => e.workspaceId === workspaceId && !e.isDeleted);
+    return {
+      pendingReview: entries.filter((e) => e.status === 'PENDING_REVIEW').length,
+      replayed: entries.filter((e) => e.status === 'REPLAYED').length,
+      discarded: entries.filter((e) => e.status === 'DISCARDED').length,
+      total: entries.length,
+    };
   }
 }
 

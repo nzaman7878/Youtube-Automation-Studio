@@ -233,6 +233,62 @@ export class SchedulerService {
     return { id: scheduleId, deleted: true };
   }
 
+  public async triggerScheduleNow(
+    workspaceId: string,
+    scheduleId: string,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<{ schedule: SerializedSchedule; job: Record<string, unknown> }> {
+    const existing = await this.schedules.findByIdInWorkspace(workspaceId, scheduleId);
+    if (!existing) {
+      throw new NotFoundError('Scheduled task not found in workspace');
+    }
+
+    const now = this.nowProvider();
+    const job = await this.jobs.createTrackedJob(
+      {
+        workspaceId: existing.workspaceId,
+        channelId: existing.channelId,
+        queueName: existing.queueName,
+        jobName: existing.jobName,
+        payload: {
+          ...existing.payload,
+          workspaceId: existing.workspaceId,
+          ...(existing.channelId ? { channelId: existing.channelId } : {}),
+          scheduledTaskId: scheduleId,
+          triggeredManually: true,
+          triggeredAt: now.toISOString(),
+        },
+      },
+      undefined,
+      auditContext,
+    );
+
+    const jobId = String(job['id']);
+    const updated = await this.schedules.recordExecution(scheduleId, {
+      executedAt: now,
+      nextRunAt: existing.nextRunAt,
+      lastJobId: jobId,
+      lastError: undefined,
+    });
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.WORKFLOW,
+      targetId: scheduleId,
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      newState: { lastJobId: jobId, lastRunAt: now.toISOString() },
+      metadata: { event: 'SCHEDULED_TASK_TRIGGERED_MANUALLY' },
+    });
+
+    return {
+      schedule: serializeSchedule(updated ?? existing),
+      job,
+    };
+  }
+
   public async dispatchDueSchedules(options?: {
     workspaceId?: string;
     asOf?: Date;

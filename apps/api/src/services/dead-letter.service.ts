@@ -240,6 +240,14 @@ export class DeadLetterService {
     return serializeEntry(updated ?? existing);
   }
 
+  public async getEntry(workspaceId: string, dlqId: string): Promise<SerializedDeadLetter> {
+    const existing = await this.dlqRepo.findByIdInWorkspace(workspaceId, dlqId);
+    if (!existing) {
+      throw new NotFoundError('Dead-letter entry not found in workspace');
+    }
+    return serializeEntry(existing);
+  }
+
   public async listEntries(
     workspaceId: string,
     query: Partial<ListDlqQueryInput> = {},

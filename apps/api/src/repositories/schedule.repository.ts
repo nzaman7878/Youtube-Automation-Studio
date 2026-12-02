@@ -38,6 +38,12 @@ export interface RecordScheduleExecutionInput {
   lastError?: string;
 }
 
+export interface ScheduleEnabledSummary {
+  enabled: number;
+  disabled: number;
+  total: number;
+}
+
 export interface IScheduledTaskRepository {
   createTask(data: CreateScheduledTaskRecord): Promise<IScheduledTaskDocument>;
   findByIdInWorkspace(
@@ -52,6 +58,7 @@ export interface IScheduledTaskRepository {
     workspaceId: string,
     query?: Partial<ListScheduledTasksQueryInput>,
   ): Promise<PaginatedResult<IScheduledTaskDocument>>;
+  countEnabledSummaryInWorkspace(workspaceId: string): Promise<ScheduleEnabledSummary>;
   updateTaskInWorkspace(
     workspaceId: string,
     scheduleId: string,
@@ -193,6 +200,30 @@ export class ScheduledTaskRepository
     existing.enabled = false;
     existing.deletedAt = new Date();
     return existing.save();
+  }
+
+  public async countEnabledSummaryInWorkspace(
+    workspaceId: string,
+  ): Promise<ScheduleEnabledSummary> {
+    const rows = await this.model
+      .aggregate<{ _id: boolean; count: number }>([
+        { $match: { workspaceId, isDeleted: false } },
+        { $group: { _id: '$enabled', count: { $sum: 1 } } },
+      ])
+      .exec();
+
+    const summary: ScheduleEnabledSummary = { enabled: 0, disabled: 0, total: 0 };
+    for (const row of rows) {
+      const count = row.count ?? 0;
+      summary.total += count;
+      if (row._id) {
+        summary.enabled += count;
+      } else {
+        summary.disabled += count;
+      }
+    }
+
+    return summary;
   }
 }
 

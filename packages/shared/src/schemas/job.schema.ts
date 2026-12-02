@@ -82,9 +82,49 @@ export const ListJobsQuerySchema = z.object({
   queueName: QueueNameSchema.optional(),
   status: JobStatusSchema.optional(),
   channelId: z.string().trim().min(1).optional(),
+  jobName: z.string().trim().min(1).max(120).optional(),
+  search: z.string().trim().min(1).max(120).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
+
+function emptyObjectDefault<T extends z.ZodTypeAny>(schema: T) {
+  return z.preprocess((val) => (val === undefined ? {} : val), schema);
+}
+
+export const ManualRetryJobRequestSchema = emptyObjectDefault(
+  z.object({
+    workspaceId: z.string().trim().min(1).optional(),
+    note: z.string().trim().max(500).optional(),
+  }),
+);
+
+export const CancelJobRequestSchema = emptyObjectDefault(
+  z.object({
+    workspaceId: z.string().trim().min(1).optional(),
+    reason: z.string().trim().max(500).optional(),
+  }),
+);
+
+export const DiscardDlqRequestSchema = emptyObjectDefault(
+  z.object({
+    workspaceId: z.string().trim().min(1).optional(),
+    note: z.string().trim().max(500).optional(),
+  }),
+);
+
+export const TriggerScheduleRequestSchema = emptyObjectDefault(
+  z.object({
+    workspaceId: z.string().trim().min(1).optional(),
+  }),
+);
+
+export const SeedSchedulesRequestSchema = emptyObjectDefault(
+  z.object({
+    workspaceId: z.string().trim().min(1).optional(),
+    channelId: z.string().trim().min(1).optional(),
+  }),
+);
 
 export const DlqStatusEnum = z.enum(['PENDING_REVIEW', 'REPLAYED', 'DISCARDED']);
 export const AlertSeverityEnum = z.enum(['WARNING', 'CRITICAL']);
@@ -121,10 +161,44 @@ export const ListDlqQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const ReplayDlqRequestSchema = z.object({
-  workspaceId: z.string().trim().min(1).optional(),
-  note: z.string().trim().max(500).optional(),
-});
+export const ReplayDlqRequestSchema = emptyObjectDefault(
+  z.object({
+    workspaceId: z.string().trim().min(1).optional(),
+    note: z.string().trim().max(500).optional(),
+  }),
+);
+
+export type JobStatusCounts = Record<JobStatus, number>;
+
+export interface QueueDashboardMetric {
+  queueName: QueueName;
+  description: string;
+  concurrency: number;
+  defaultAttempts: number;
+  backoffDelayMs: number;
+  isDeadLetterQueue: boolean;
+  total: number;
+  byStatus: JobStatusCounts;
+}
+
+export interface JobDashboardSummary {
+  workspaceId: string;
+  generatedAt: string;
+  totalJobs: number;
+  byStatus: JobStatusCounts;
+  queues: QueueDashboardMetric[];
+  dlq: {
+    pendingReview: number;
+    replayed: number;
+    discarded: number;
+    total: number;
+  };
+  schedules: {
+    enabled: number;
+    disabled: number;
+    total: number;
+  };
+}
 
 export type JobRetryPolicy = z.infer<typeof JobRetryPolicySchema>;
 export type JobAttemptLog = z.infer<typeof JobAttemptLogSchema>;
@@ -136,6 +210,11 @@ export type AlertSeverity = z.infer<typeof AlertSeverityEnum>;
 export type DeadLetterEntry = z.infer<typeof DeadLetterEntrySchema>;
 export type ListDlqQueryInput = z.infer<typeof ListDlqQuerySchema>;
 export type ReplayDlqInput = z.infer<typeof ReplayDlqRequestSchema>;
+export type ManualRetryJobInput = z.infer<typeof ManualRetryJobRequestSchema>;
+export type CancelJobInput = z.infer<typeof CancelJobRequestSchema>;
+export type DiscardDlqInput = z.infer<typeof DiscardDlqRequestSchema>;
+export type TriggerScheduleInput = z.infer<typeof TriggerScheduleRequestSchema>;
+export type SeedSchedulesInput = z.infer<typeof SeedSchedulesRequestSchema>;
 
 export function resolveDefaultRetryPolicy(
   queueName: QueueName,

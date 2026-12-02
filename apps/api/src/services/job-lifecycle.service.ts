@@ -219,6 +219,56 @@ export class JobLifecycleService {
     };
   }
 
+  public async getJob(workspaceId: string, jobId: string): Promise<SerializedJob> {
+    const existing = await this.jobs.findByIdInWorkspace(workspaceId, jobId);
+    if (!existing) {
+      throw new NotFoundError('Background job not found in workspace');
+    }
+    return serializeJob(existing);
+  }
+
+  public async cancelJob(
+    workspaceId: string,
+    jobId: string,
+    reason?: string,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedJob> {
+    const existing = await this.jobs.findByIdInWorkspace(workspaceId, jobId);
+    if (!existing) {
+      throw new NotFoundError('Background job not found in workspace');
+    }
+    if (existing.status !== JobStatus.QUEUED && existing.status !== JobStatus.RETRYING) {
+      throw new ConflictError(
+        `Only queued or retrying jobs can be cancelled (current status: '${existing.status}')`,
+      );
+    }
+
+    const updated = await this.jobs.markCancelledInWorkspace(
+      workspaceId,
+      jobId,
+      reason,
+      this.nowProvider(),
+    );
+    if (!updated) {
+      throw new NotFoundError('Background job not found in workspace');
+    }
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.WORKFLOW,
+      targetId: jobId,
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      previousState: { status: existing.status },
+      newState: { status: updated.status },
+      metadata: { event: 'JOB_CANCELLED', reason },
+    });
+
+    return serializeJob(updated);
+  }
+
   public async requestManualRetry(
     workspaceId: string,
     jobId: string,

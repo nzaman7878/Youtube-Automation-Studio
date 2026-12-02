@@ -15,6 +15,7 @@ import {
   type IBackgroundJobDocument,
 } from '../models/job.model.js';
 import {
+  createEmptyJobStatusCounts,
   type CreateBackgroundJobRecord,
   type IJobRepository,
   type RecordJobAttemptFailureInput,
@@ -211,6 +212,21 @@ class InMemoryJobRepository implements IJobRepository {
     return existing;
   }
 
+  public async markCancelledInWorkspace(
+    workspaceId: string,
+    jobId: string,
+    reason?: string,
+    now: Date = new Date(),
+  ): Promise<IBackgroundJobDocument | null> {
+    const existing = await this.findByIdInWorkspace(workspaceId, jobId);
+    if (!existing) return null;
+    existing.status = JobStatus.CANCELLED;
+    existing.nextRetryAt = undefined;
+    existing.failedAt = now;
+    if (reason) existing.progressMessage = `Cancelled: ${reason}`;
+    return existing;
+  }
+
   public async markDeadLettered(
     workspaceId: string,
     jobId: string,
@@ -238,6 +254,20 @@ class InMemoryJobRepository implements IJobRepository {
           j.nextRetryAt.getTime() <= asOf.getTime(),
       )
       .sort((a, b) => (a.nextRetryAt?.getTime() ?? 0) - (b.nextRetryAt?.getTime() ?? 0));
+  }
+
+  public async getWorkspaceJobMetrics() {
+    return {
+      total: 0,
+      byStatus: createEmptyJobStatusCounts(),
+      byQueue: Object.values(QueueName).reduce(
+        (acc, q) => {
+          acc[q] = { total: 0, byStatus: createEmptyJobStatusCounts() };
+          return acc;
+        },
+        {} as Record<QueueName, { total: number; byStatus: ReturnType<typeof createEmptyJobStatusCounts> }>,
+      ),
+    };
   }
 }
 

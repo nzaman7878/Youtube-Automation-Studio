@@ -5,6 +5,7 @@ import workspaceRoutes from './workspace.routes.js';
 import youtubeRoutes from './youtube.routes.js';
 import videoRoutes from './video.routes.js';
 import playlistRoutes from './playlist.routes.js';
+import jobRoutes from './job.routes.js';
 import { config } from '../config.js';
 import { BadRequestError, QuotaExceededError } from '../errors/app-error.js';
 import { z } from 'zod';
@@ -17,6 +18,7 @@ router.use('/workspaces', workspaceRoutes);
 router.use('/youtube', youtubeRoutes);
 router.use('/videos', videoRoutes);
 router.use('/playlists', playlistRoutes);
+router.use('/jobs', jobRoutes);
 
 // Test routes enabled exclusively in test environment for error middleware verification
 if (config.NODE_ENV === 'test') {

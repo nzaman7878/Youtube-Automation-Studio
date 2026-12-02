@@ -3,6 +3,7 @@ import {
   AuditTarget,
   JobStatus,
   QueueName,
+  RealtimeEventType,
   classifyJobError,
   computeJobBackoffDelayMs,
   resolveDefaultRetryPolicy,
@@ -14,6 +15,7 @@ import { type IBackgroundJobDocument } from '../models/job.model.js';
 import { jobRepository, type IJobRepository } from '../repositories/job.repository.js';
 import { auditService, type IAuditService } from './audit.service.js';
 import { computePayloadFingerprint } from './idempotency.service.js';
+import { realtimeService, type RealtimeService } from './realtime.service.js';
 import { type WorkspaceAuditContext } from './workspace.service.js';
 
 export type SerializedJob = Record<string, unknown>;
@@ -32,17 +34,20 @@ function serializeJob(doc: IBackgroundJobDocument): SerializedJob {
 export class JobLifecycleService {
   private readonly jobs: IJobRepository;
   private readonly audit: IAuditService;
+  private readonly realtime: RealtimeService;
   private readonly nowProvider: () => Date;
   private readonly randomFn: () => number;
 
   constructor(deps?: {
     jobRepo?: IJobRepository;
     audit?: IAuditService;
+    realtime?: RealtimeService;
     nowProvider?: () => Date;
     randomFn?: () => number;
   }) {
     this.jobs = deps?.jobRepo ?? jobRepository;
     this.audit = deps?.audit ?? auditService;
+    this.realtime = deps?.realtime ?? realtimeService;
     this.nowProvider = deps?.nowProvider ?? (() => new Date());
     this.randomFn = deps?.randomFn ?? Math.random;
   }
@@ -106,6 +111,19 @@ export class JobLifecycleService {
       metadata: { event: 'JOB_QUEUED' },
     });
 
+    await this.realtime.emitSafe({
+      type: RealtimeEventType.JOB_QUEUED,
+      workspaceId: input.workspaceId,
+      jobId: String(created._id),
+      queueName: created.queueName,
+      channelId: created.channelId,
+      data: {
+        jobName: created.jobName,
+        status: created.status,
+        progressPercent: created.progressPercent,
+      },
+    });
+
     return serializeJob(created);
   }
 
@@ -114,6 +132,18 @@ export class JobLifecycleService {
     if (!updated) {
       throw new NotFoundError('Background job not found');
     }
+    await this.realtime.emitSafe({
+      type: RealtimeEventType.JOB_ACTIVE,
+      workspaceId: updated.workspaceId,
+      jobId: String(updated._id),
+      queueName: updated.queueName,
+      channelId: updated.channelId,
+      data: {
+        jobName: updated.jobName,
+        status: updated.status,
+        attemptsMade: updated.attemptsMade,
+      },
+    });
     return serializeJob(updated);
   }
 
@@ -126,6 +156,19 @@ export class JobLifecycleService {
     if (!updated) {
       throw new NotFoundError('Background job not found');
     }
+    await this.realtime.emitSafe({
+      type: RealtimeEventType.JOB_PROGRESS,
+      workspaceId: updated.workspaceId,
+      jobId: String(updated._id),
+      queueName: updated.queueName,
+      channelId: updated.channelId,
+      data: {
+        jobName: updated.jobName,
+        status: updated.status,
+        progressPercent: updated.progressPercent,
+        progressMessage: updated.progressMessage,
+      },
+    });
     return serializeJob(updated);
   }
 
@@ -143,6 +186,19 @@ export class JobLifecycleService {
     if (!updated) {
       throw new NotFoundError('Background job not found');
     }
+    await this.realtime.emitSafe({
+      type: RealtimeEventType.JOB_COMPLETED,
+      workspaceId: updated.workspaceId,
+      jobId: String(updated._id),
+      queueName: updated.queueName,
+      channelId: updated.channelId,
+      data: {
+        jobName: updated.jobName,
+        status: updated.status,
+        progressPercent: updated.progressPercent,
+        result: updated.result,
+      },
+    });
     return serializeJob(updated);
   }
 
@@ -211,8 +267,26 @@ export class JobLifecycleService {
       });
     }
 
+    const activeDoc = updated ?? existing;
+    await this.realtime.emitSafe({
+      type: willRetry ? RealtimeEventType.JOB_RETRYING : RealtimeEventType.JOB_FAILED,
+      workspaceId,
+      jobId,
+      queueName: activeDoc.queueName,
+      channelId: activeDoc.channelId,
+      data: {
+        jobName: activeDoc.jobName,
+        status: nextStatus,
+        attemptsMade: attemptNumber,
+        errorCode: classified.code,
+        errorMessage: classified.message,
+        retryable: classified.retryable,
+        ...(nextRetryAt ? { nextRetryAt: nextRetryAt.toISOString(), delayMs } : {}),
+      },
+    });
+
     return {
-      job: serializeJob(updated ?? existing),
+      job: serializeJob(activeDoc),
       willRetry,
       delayMs,
       nextRetryAt,
@@ -266,6 +340,19 @@ export class JobLifecycleService {
       metadata: { event: 'JOB_CANCELLED', reason },
     });
 
+    await this.realtime.emitSafe({
+      type: RealtimeEventType.JOB_CANCELLED,
+      workspaceId,
+      jobId,
+      queueName: updated.queueName,
+      channelId: updated.channelId,
+      data: {
+        jobName: updated.jobName,
+        status: updated.status,
+        reason,
+      },
+    });
+
     return serializeJob(updated);
   }
 
@@ -301,6 +388,20 @@ export class JobLifecycleService {
         maxAttempts: updated.retryPolicy.maxAttempts,
       },
       metadata: { event: 'JOB_MANUAL_RETRY_REQUESTED' },
+    });
+
+    await this.realtime.emitSafe({
+      type: RealtimeEventType.JOB_QUEUED,
+      workspaceId,
+      jobId,
+      queueName: updated.queueName,
+      channelId: updated.channelId,
+      data: {
+        jobName: updated.jobName,
+        status: updated.status,
+        manualRetry: true,
+        progressPercent: updated.progressPercent,
+      },
     });
 
     return serializeJob(updated);

@@ -8,6 +8,7 @@ import {
   ListScheduledTasksQuerySchema,
   ManualRetryJobRequestSchema,
   Permission,
+  RealtimeStreamQuerySchema,
   ReplayDlqRequestSchema,
   SeedSchedulesRequestSchema,
   TriggerScheduleRequestSchema,
@@ -27,6 +28,16 @@ export function createJobsRouter(
   workspaceMemberGuard: RequestHandler = requireWorkspaceMember,
 ): Router {
   const router = Router();
+
+  // Realtime SSE stream (registered before `/:jobId`)
+  router.get(
+    '/events',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(RealtimeStreamQuerySchema),
+    controller.streamEvents,
+  );
 
   // Dashboard metrics & queue topology (registered before `/:jobId`)
   router.get(
@@ -159,6 +170,15 @@ export function createJobsRouter(
     workspaceMemberGuard,
     requirePermission(Permission.WORKFLOW_READ),
     controller.getJob,
+  );
+
+  router.get(
+    '/:jobId/events',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(RealtimeStreamQuerySchema),
+    controller.streamJobEvents,
   );
 
   router.post(

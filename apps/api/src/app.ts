@@ -45,8 +45,17 @@ export function createApp(options: CreateAppOptions = {}): Express {
     createCorsMiddleware(options.allowedOrigins ?? parseAllowedOrigins(config.CORS_ORIGIN)),
   );
 
-  // Response compression
-  app.use(compression());
+  // Response compression (skip SSE streams so chunks flush immediately)
+  app.use(
+    compression({
+      filter: (req, res) => {
+        if (req.headers.accept?.includes('text/event-stream')) {
+          return false;
+        }
+        return compression.filter(req, res);
+      },
+    }),
+  );
 
   // Request parsing
   app.use(express.json({ limit: '10mb' }));

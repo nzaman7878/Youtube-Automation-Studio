@@ -2,6 +2,7 @@ import {
   AuditAction,
   AuditTarget,
   QueueName,
+  RealtimeEventType,
   buildJobIdempotencyKey,
   computeNextCronRun,
   type CreateScheduledTaskInput,
@@ -24,6 +25,7 @@ import {
   jobLifecycleService,
   type JobLifecycleService,
 } from './job-lifecycle.service.js';
+import { realtimeService, type RealtimeService } from './realtime.service.js';
 import { type WorkspaceAuditContext } from './workspace.service.js';
 
 export type SerializedSchedule = Record<string, unknown>;
@@ -50,6 +52,7 @@ export class SchedulerService {
   private readonly jobs: JobLifecycleService;
   private readonly idempotency: IdempotencyService;
   private readonly audit: IAuditService;
+  private readonly realtime: RealtimeService;
   private readonly nowProvider: () => Date;
 
   constructor(deps?: {
@@ -57,12 +60,14 @@ export class SchedulerService {
     jobLifecycle?: JobLifecycleService;
     idempotency?: IdempotencyService;
     audit?: IAuditService;
+    realtime?: RealtimeService;
     nowProvider?: () => Date;
   }) {
     this.schedules = deps?.scheduleRepo ?? scheduledTaskRepository;
     this.jobs = deps?.jobLifecycle ?? jobLifecycleService;
     this.idempotency = deps?.idempotency ?? idempotencyService;
     this.audit = deps?.audit ?? auditService;
+    this.realtime = deps?.realtime ?? realtimeService;
     this.nowProvider = deps?.nowProvider ?? (() => new Date());
   }
 
@@ -283,6 +288,20 @@ export class SchedulerService {
       metadata: { event: 'SCHEDULED_TASK_TRIGGERED_MANUALLY' },
     });
 
+    await this.realtime.emitSafe({
+      type: RealtimeEventType.SCHEDULE_TRIGGERED,
+      workspaceId,
+      jobId,
+      queueName: existing.queueName,
+      channelId: existing.channelId,
+      data: {
+        scheduleId,
+        name: existing.name,
+        jobId,
+        manual: true,
+      },
+    });
+
     return {
       schedule: serializeSchedule(updated ?? existing),
       job,
@@ -347,6 +366,21 @@ export class SchedulerService {
         if (options?.onJobEnqueued) {
           await options.onJobEnqueued(job, task);
         }
+
+        await this.realtime.emitSafe({
+          type: RealtimeEventType.SCHEDULE_TRIGGERED,
+          workspaceId: task.workspaceId,
+          jobId,
+          queueName: task.queueName,
+          channelId: task.channelId,
+          data: {
+            scheduleId,
+            name: task.name,
+            jobId,
+            manual: false,
+            nextRunAt: nextRunAt.toISOString(),
+          },
+        });
 
         triggeredJobs.push({
           scheduleId,

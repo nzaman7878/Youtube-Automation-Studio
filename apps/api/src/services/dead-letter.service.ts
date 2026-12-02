@@ -2,6 +2,7 @@ import {
   AuditAction,
   AuditTarget,
   QueueName,
+  RealtimeEventType,
   type AlertSeverity,
   type ListDlqQueryInput,
   type ReplayDlqInput,
@@ -23,6 +24,7 @@ import {
   jobLifecycleService,
   type JobLifecycleService,
 } from './job-lifecycle.service.js';
+import { realtimeService, type RealtimeService } from './realtime.service.js';
 import { type WorkspaceAuditContext } from './workspace.service.js';
 
 export type SerializedDeadLetter = Record<string, unknown>;
@@ -57,6 +59,7 @@ export class DeadLetterService {
   private readonly lifecycle: JobLifecycleService;
   private readonly alerts: AlertDispatcherService;
   private readonly audit: IAuditService;
+  private readonly realtime: RealtimeService;
   private readonly nowProvider: () => Date;
 
   constructor(deps?: {
@@ -65,6 +68,7 @@ export class DeadLetterService {
     lifecycle?: JobLifecycleService;
     alerts?: AlertDispatcherService;
     audit?: IAuditService;
+    realtime?: RealtimeService;
     nowProvider?: () => Date;
   }) {
     this.dlqRepo = deps?.dlqRepo ?? deadLetterRepository;
@@ -72,6 +76,7 @@ export class DeadLetterService {
     this.lifecycle = deps?.lifecycle ?? jobLifecycleService;
     this.alerts = deps?.alerts ?? alertDispatcherService;
     this.audit = deps?.audit ?? auditService;
+    this.realtime = deps?.realtime ?? realtimeService;
     this.nowProvider = deps?.nowProvider ?? (() => new Date());
   }
 
@@ -146,6 +151,22 @@ export class DeadLetterService {
       },
     });
 
+    await this.realtime.emitSafe({
+      type: RealtimeEventType.JOB_DEAD_LETTERED,
+      workspaceId: jobDoc.workspaceId,
+      jobId: originalJobId,
+      queueName: jobDoc.queueName,
+      channelId: jobDoc.channelId,
+      data: {
+        dlqId,
+        originalJobId,
+        jobName: jobDoc.jobName,
+        errorCode: failure.errorCode,
+        errorMessage: failure.errorMessage,
+        severity: resolveSeverity(jobDoc.queueName),
+      },
+    });
+
     return {
       entry: serializeEntry(entry),
       alertDispatched: alertOutcome.deliveredAny,
@@ -199,6 +220,20 @@ export class DeadLetterService {
       metadata: { event: 'DLQ_JOB_REPLAYED', note: input.note },
     });
 
+    await this.realtime.emitSafe({
+      type: RealtimeEventType.DLQ_REPLAYED,
+      workspaceId,
+      jobId: replayedJobId,
+      queueName: existing.queueName,
+      channelId: existing.channelId,
+      data: {
+        dlqId,
+        originalJobId: existing.originalJobId,
+        replayedJobId,
+        note: input.note,
+      },
+    });
+
     return {
       entry: serializeEntry(updated ?? existing),
       replayedJob,
@@ -235,6 +270,19 @@ export class DeadLetterService {
       previousState: { status: existing.status },
       newState: { status: 'DISCARDED' },
       metadata: { event: 'DLQ_JOB_DISCARDED', note },
+    });
+
+    await this.realtime.emitSafe({
+      type: RealtimeEventType.DLQ_DISCARDED,
+      workspaceId,
+      jobId: existing.originalJobId,
+      queueName: existing.queueName,
+      channelId: existing.channelId,
+      data: {
+        dlqId,
+        originalJobId: existing.originalJobId,
+        note,
+      },
     });
 
     return serializeEntry(updated ?? existing);

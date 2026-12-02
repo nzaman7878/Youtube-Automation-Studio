@@ -5,6 +5,7 @@ export * from './video.schema.js';
 export * from './playlist.schema.js';
 export * from './job.schema.js';
 export * from './schedule.schema.js';
+export * from './realtime.schema.js';
 export * from './ai.schema.js';
 export * from './comment.schema.js';
 export * from './analytics.schema.js';

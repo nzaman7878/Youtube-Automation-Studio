@@ -1,11 +1,13 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import {
+  parseRealtimeEventFilter,
   type CancelJobInput,
   type CreateScheduledTaskInput,
   type DiscardDlqInput,
   type ListDlqQueryInput,
   type ListJobsQueryInput,
   type ListScheduledTasksQueryInput,
+  type RealtimeStreamQueryInput,
   type ReplayDlqInput,
   type SeedSchedulesInput,
   type UpdateScheduledTaskInput,
@@ -25,6 +27,7 @@ import {
   jobLifecycleService,
   type JobLifecycleService,
 } from '../services/job-lifecycle.service.js';
+import { realtimeService, type RealtimeService } from '../services/realtime.service.js';
 import { schedulerService, type SchedulerService } from '../services/scheduler.service.js';
 import { sendCreated, sendSuccess } from '../utils/response.js';
 
@@ -58,18 +61,70 @@ export class JobDashboardController {
   private readonly lifecycle: JobLifecycleService;
   private readonly dlq: DeadLetterService;
   private readonly scheduler: SchedulerService;
+  private readonly realtime: RealtimeService;
 
   constructor(deps?: {
     dashboard?: JobDashboardService;
     lifecycle?: JobLifecycleService;
     dlq?: DeadLetterService;
     scheduler?: SchedulerService;
+    realtime?: RealtimeService;
   }) {
     this.dashboard = deps?.dashboard ?? jobDashboardService;
     this.lifecycle = deps?.lifecycle ?? jobLifecycleService;
     this.dlq = deps?.dlq ?? deadLetterService;
     this.scheduler = deps?.scheduler ?? schedulerService;
+    this.realtime = deps?.realtime ?? realtimeService;
   }
+
+  public streamEvents = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const workspaceId = getWorkspaceContextId(req);
+      const query =
+        (req as ValidatedQueryRequest<RealtimeStreamQueryInput>).validatedQuery ?? {};
+      const lastEventIdHeader = req.get('last-event-id');
+
+      this.realtime.openSseStream(req, res, {
+        workspaceId,
+        jobId: query.jobId,
+        queueName: query.queueName,
+        eventTypes: parseRealtimeEventFilter(query.events),
+        lastEventId: lastEventIdHeader ?? query.lastEventId,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public streamJobEvents = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const workspaceId = getWorkspaceContextId(req);
+      const jobId = getRequiredParam(req, 'jobId', 'Job ID');
+      await this.lifecycle.getJob(workspaceId, jobId);
+
+      const query =
+        (req as ValidatedQueryRequest<RealtimeStreamQueryInput>).validatedQuery ?? {};
+      const lastEventIdHeader = req.get('last-event-id');
+
+      this.realtime.openSseStream(req, res, {
+        workspaceId,
+        jobId,
+        queueName: query.queueName,
+        eventTypes: parseRealtimeEventFilter(query.events),
+        lastEventId: lastEventIdHeader ?? query.lastEventId,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
 
   public getSummary = async (
     req: Request,

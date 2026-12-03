@@ -272,3 +272,58 @@ export const ListAgentRunsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type ListAgentRunsQueryInput = z.infer<typeof ListAgentRunsQuerySchema>;
+
+export const ResearchTrendAngleSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  angleType: z
+    .enum(['TRENDING', 'COMPETITOR_GAP', 'EVERGREEN', 'CONTRARIAN'])
+    .default('TRENDING'),
+  momentumScore: z.number().min(0).max(100).default(75),
+  difficulty: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'),
+  hookThesis: z.string().trim().min(2).max(400),
+  targetKeywords: z.array(z.string().trim().min(1)).default([]),
+});
+
+export const CompetitorGapSchema = z.object({
+  topic: z.string().trim().min(2).max(160),
+  underservedNeed: z.string().trim().min(2).max(400),
+  differentiationAngle: z.string().trim().min(2).max(400),
+  estimatedCtrPotential: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'),
+});
+
+export const ResearchKeywordSchema = z.object({
+  keyword: z.string().trim().min(1).max(120),
+  intent: z
+    .enum(['DISCOVERY', 'COMPARISON', 'TUTORIAL', 'NEWS'])
+    .default('DISCOVERY'),
+  priority: z.enum(['HIGH', 'MEDIUM', 'LOW']).default('MEDIUM'),
+});
+
+export const ResearchAgentOutputSchema = z.object({
+  niche: z.string().trim().min(1).max(200),
+  executiveSummary: z.string().trim().min(5).max(1500),
+  trendingAngles: z.array(ResearchTrendAngleSchema).min(1),
+  competitorGaps: z.array(CompetitorGapSchema).default([]),
+  searchKeywords: z.array(ResearchKeywordSchema).min(1),
+  recommendedNextStep: z.string().trim().max(400).optional(),
+});
+
+export const ResearchAgentRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  channelId: z.string().trim().min(1).optional(),
+  niche: z.string().trim().min(2, 'niche is required').max(200),
+  audience: z.string().trim().max(200).optional(),
+  regionCode: z.string().trim().min(2).max(5).default('US'),
+  competitorHandles: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
+  competitorSummary: z.string().trim().max(1500).optional(),
+  seedKeywords: z.array(z.string().trim().min(1).max(80)).max(15).default([]),
+  threadId: z.string().trim().min(1).max(120).optional(),
+  preferredProvider: LlmProviderEnum.optional(),
+  promptVersion: z.coerce.number().int().positive().optional(),
+});
+
+export type ResearchTrendAngle = z.infer<typeof ResearchTrendAngleSchema>;
+export type CompetitorGap = z.infer<typeof CompetitorGapSchema>;
+export type ResearchKeyword = z.infer<typeof ResearchKeywordSchema>;
+export type ResearchAgentOutput = z.infer<typeof ResearchAgentOutputSchema>;
+export type ResearchAgentRequestInput = z.infer<typeof ResearchAgentRequestSchema>;

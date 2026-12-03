@@ -1,9 +1,11 @@
 import {
+  AgentType,
   AuditAction,
   AuditTarget,
-  type AgentType,
+  VideoPipelineStatus,
   type ExecuteAgentRunInput,
   type ListAgentRunsQueryInput,
+  type ResearchAgentRequestInput,
 } from '@yt-studio/shared';
 import {
   AgentRegistry,
@@ -13,12 +15,21 @@ import {
   type AgentGraphDefinition,
   type PromptResolver,
 } from '@yt-studio/agents';
+import { config } from '../config.js';
 import { NotFoundError } from '../errors/app-error.js';
 import { type IAgentRunDocument } from '../models/agent-run.model.js';
 import {
   agentRunRepository,
   type IAgentRunRepository,
 } from '../repositories/agent-run.repository.js';
+import {
+  channelRepository,
+  type IChannelRepository,
+} from '../repositories/channel.repository.js';
+import {
+  videoRepository,
+  type IVideoRepository,
+} from '../repositories/video.repository.js';
 import { auditService, type IAuditService } from './audit.service.js';
 import {
   llmCostTrackingService,
@@ -41,6 +52,8 @@ export class AgentOrchestratorService {
   private readonly costTracking: LlmCostTrackingService;
   private readonly prompts: PromptRegistryService;
   private readonly runRepo: IAgentRunRepository;
+  private readonly channels?: IChannelRepository;
+  private readonly videos?: IVideoRepository;
   private readonly checkpointer: WorkspaceScopedCheckpointer;
   private readonly audit: IAuditService;
 
@@ -49,6 +62,8 @@ export class AgentOrchestratorService {
     costTracking?: LlmCostTrackingService;
     prompts?: PromptRegistryService;
     runRepo?: IAgentRunRepository;
+    channelRepo?: IChannelRepository;
+    videoRepo?: IVideoRepository;
     checkpointer?: WorkspaceScopedCheckpointer;
     audit?: IAuditService;
   }) {
@@ -56,6 +71,10 @@ export class AgentOrchestratorService {
     this.costTracking = deps?.costTracking ?? llmCostTrackingService;
     this.prompts = deps?.prompts ?? promptRegistryService;
     this.runRepo = deps?.runRepo ?? agentRunRepository;
+    this.channels =
+      deps?.channelRepo ?? (config.NODE_ENV === 'test' ? undefined : channelRepository);
+    this.videos =
+      deps?.videoRepo ?? (config.NODE_ENV === 'test' ? undefined : videoRepository);
     this.checkpointer = deps?.checkpointer ?? defaultAgentCheckpointer;
     this.audit = deps?.audit ?? auditService;
   }
@@ -70,6 +89,41 @@ export class AgentOrchestratorService {
       promptKey: def.promptKey,
       defaultStage: def.defaultStage,
     }));
+  }
+
+  private async enrichExecutionInput(
+    workspaceId: string,
+    agentType: AgentType,
+    channelId: string | undefined,
+    rawInput: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (agentType !== AgentType.RESEARCH || !channelId) {
+      return rawInput;
+    }
+
+    const enriched: Record<string, unknown> = { ...rawInput };
+    if (enriched['channelName'] === undefined && this.channels) {
+      const channel = await this.channels.findByIdInWorkspace(workspaceId, channelId);
+      if (channel?.metadata?.title) {
+        enriched['channelName'] = channel.metadata.title;
+      }
+    }
+
+    if (enriched['recentVideoTitles'] === undefined && this.videos) {
+      const page = await this.videos.listByWorkspace(workspaceId, {
+        channelId,
+        page: 1,
+        limit: 10,
+      });
+      const titles = page.data
+        .map((v) => v.metadata?.title)
+        .filter((t): t is string => typeof t === 'string' && t.trim().length > 0);
+      if (titles.length > 0) {
+        enriched['recentVideoTitles'] = titles;
+      }
+    }
+
+    return enriched;
   }
 
   public async executeRun(
@@ -95,6 +149,13 @@ export class AgentOrchestratorService {
       },
     };
 
+    const hydratedInput = await this.enrichExecutionInput(
+      workspaceId,
+      input.agentType,
+      input.channelId,
+      input.input ?? {},
+    );
+
     const result = await this.registry.execute(
       input.agentType,
       {
@@ -105,7 +166,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
-        input: input.input ?? {},
+        input: hydratedInput,
       },
       {
         llmRouter: {
@@ -154,6 +215,33 @@ export class AgentOrchestratorService {
     });
 
     return serializeRun(saved);
+  }
+
+  public async runResearch(
+    workspaceId: string,
+    input: ResearchAgentRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedAgentRun> {
+    return this.executeRun(
+      workspaceId,
+      {
+        channelId: input.channelId,
+        agentType: AgentType.RESEARCH,
+        stage: VideoPipelineStatus.RESEARCH,
+        threadId: input.threadId,
+        preferredProvider: input.preferredProvider,
+        promptVersion: input.promptVersion,
+        input: {
+          niche: input.niche,
+          audience: input.audience,
+          regionCode: input.regionCode,
+          competitorHandles: input.competitorHandles,
+          competitorSummary: input.competitorSummary,
+          seedKeywords: input.seedKeywords,
+        },
+      },
+      auditContext,
+    );
   }
 
   public async listRuns(

@@ -2,6 +2,7 @@ import { type NextFunction, type Request, type Response } from 'express';
 import {
   type ExecuteAgentRunInput,
   type ListAgentRunsQueryInput,
+  type ResearchAgentRequestInput,
 } from '@yt-studio/shared';
 import { BadRequestError, UnauthorizedError } from '../errors/app-error.js';
 import { type AuthenticatedRequest } from '../middlewares/auth.middleware.js';
@@ -62,6 +63,23 @@ export class AgentController {
       const run = await this.service.executeRun(
         getWorkspaceContextId(req),
         req.body as ExecuteAgentRunInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, { run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public runResearch = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const run = await this.service.runResearch(
+        getWorkspaceContextId(req),
+        req.body as ResearchAgentRequestInput,
         getAuditContext(req),
       );
       sendCreated(res, { run });

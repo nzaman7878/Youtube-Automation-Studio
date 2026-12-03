@@ -280,10 +280,10 @@ describe('Phase 51: API LangGraph agent orchestration (/api/v1/ai/agents & /runs
       adapters: {
         gemini: new DeterministicMockLlmProvider({
           provider: 'gemini',
-          responder: async (req) => ({
+          responder: async () => ({
             content: JSON.stringify({
               trendingAngles: ['LangGraph + BullMQ Workers'],
-              promptUsedSnippet: req.messages[0]?.content.slice(0, 60),
+              searchKeywords: ['langgraph bullmq workers'],
             }),
             tokenUsage: {
               promptTokens: 400,
@@ -402,15 +402,17 @@ describe('Phase 51: API LangGraph agent orchestration (/api/v1/ai/agents & /runs
     expect(runRes.status).toBe(201);
     const run = runRes.body.data.run;
     expect(run.status).toBe('COMPLETED');
-    expect(run.output.trendingAngles).toEqual(['LangGraph + BullMQ Workers']);
-    expect(run.output.promptUsedSnippet).toBe('CUSTOM_OVERRIDE niche=YouTube Automation');
+    expect(run.output.trendingAngles[0].title).toBe('LangGraph + BullMQ Workers');
     expect(run.tokenUsage.totalTokens).toBe(520);
     expect(run.costUsd).toBeGreaterThan(0);
     expect(run.stepTraces).toHaveLength(3);
 
-    // Verify both AgentRun AND AIGenerationAudit were persisted
+    // Verify both AgentRun AND AIGenerationAudit were persisted (with custom prompt override)
     expect(auditRepo.audits).toHaveLength(1);
     expect(auditRepo.audits[0]?.agentType).toBe(AgentType.RESEARCH);
+    expect(auditRepo.audits[0]?.promptSnapshot).toContain(
+      'CUSTOM_OVERRIDE niche=YouTube Automation',
+    );
 
     const listRes = await request(app)
       .get('/api/v1/ai/runs?agentType=RESEARCH')

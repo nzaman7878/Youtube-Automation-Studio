@@ -31,3 +31,4 @@ export * from './framework/agent-state.js';
 export * from './framework/checkpointer.js';
 export * from './framework/agent-runtime.js';
 export * from './framework/agent-registry.js';
+export * from './agents/research.agent.js';

@@ -3,6 +3,7 @@ import {
   ThumbnailBriefSchema,
   VideoPipelineStatus,
 } from '@yt-studio/shared';
+import { RESEARCH_AGENT_DEFINITION } from '../agents/research.agent.js';
 import {
   executeAgentWorkflow,
   type AgentGraphDefinition,
@@ -12,13 +13,7 @@ import {
 } from './agent-runtime.js';
 
 export const BUILTIN_AGENT_DEFINITIONS: readonly AgentGraphDefinition[] = [
-  {
-    agentType: AgentType.RESEARCH,
-    name: 'Research Agent',
-    description: 'Researches trending niche angles, competitor positioning, and keyword opportunities.',
-    promptKey: 'research.trends_competitors',
-    defaultStage: VideoPipelineStatus.RESEARCH,
-  },
+  RESEARCH_AGENT_DEFINITION,
   {
     agentType: AgentType.IDEA,
     name: 'Idea Generation Agent',

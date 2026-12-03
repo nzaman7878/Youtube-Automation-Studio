@@ -42,6 +42,12 @@ export const AIGenerationAuditSchema = z.object({
   createdAt: z.date(),
 });
 
+export const ThumbnailBriefVariantSchema = z.object({
+  label: z.string().trim().min(1).max(40),
+  headline: z.string().trim().min(1).max(30),
+  visualTwist: z.string().trim().min(2).max(240),
+});
+
 export const ThumbnailBriefSchema = z.object({
   concept: z.string().min(1),
   focalPoints: z.array(z.string()).min(1),
@@ -54,6 +60,8 @@ export const ThumbnailBriefSchema = z.object({
   }),
   visualCues: z.array(z.string()).default([]),
   emotionalHook: z.string(),
+  contrastScore: z.number().int().min(0).max(100).optional(),
+  abVariantIdeas: z.array(ThumbnailBriefVariantSchema).max(3).default([]),
 });
 
 export type AgentTypeEnum = z.infer<typeof AgentTypeSchema>;
@@ -545,3 +553,37 @@ export type SeoTitleVariant = z.infer<typeof SeoTitleVariantSchema>;
 export type SeoChapterMarker = z.infer<typeof SeoChapterMarkerSchema>;
 export type SeoAgentOutput = z.infer<typeof SeoAgentOutputSchema>;
 export type SeoAgentRequestInput = z.infer<typeof SeoAgentRequestSchema>;
+
+export const ThumbnailBriefRequestSchema = z
+  .object({
+    workspaceId: z.string().trim().min(1).optional(),
+    channelId: z.string().trim().min(1).optional(),
+    videoId: z.string().trim().min(1).optional(),
+    scriptRunId: z.string().trim().min(1).optional(),
+    seoRunId: z.string().trim().min(1).optional(),
+    videoTitle: z
+      .string()
+      .trim()
+      .min(2, 'videoTitle must be at least 2 characters')
+      .max(200)
+      .optional(),
+    emotionalHook: z.string().trim().max(200).optional(),
+    visualStyle: z.string().trim().max(200).optional(),
+    targetAudience: z.string().trim().max(200).optional(),
+    brandColors: z.array(z.string().trim().min(2).max(30)).max(5).default([]),
+    avoidClutter: z.boolean().default(true),
+    threadId: z.string().trim().min(1).max(120).optional(),
+    preferredProvider: LlmProviderEnum.optional(),
+    promptVersion: z.coerce.number().int().positive().optional(),
+  })
+  .refine(
+    (data) =>
+      Boolean(data.videoTitle || data.videoId || data.scriptRunId || data.seoRunId),
+    {
+      message: 'Either videoTitle, videoId, scriptRunId, or seoRunId must be provided',
+      path: ['videoTitle'],
+    },
+  );
+
+export type ThumbnailBriefVariant = z.infer<typeof ThumbnailBriefVariantSchema>;
+export type ThumbnailBriefRequestInput = z.infer<typeof ThumbnailBriefRequestSchema>;

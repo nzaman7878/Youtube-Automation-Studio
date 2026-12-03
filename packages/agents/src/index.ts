@@ -35,3 +35,4 @@ export * from './agents/research.agent.js';
 export * from './agents/idea.agent.js';
 export * from './agents/script.agent.js';
 export * from './agents/seo.agent.js';
+export * from './agents/thumbnail-brief.agent.js';

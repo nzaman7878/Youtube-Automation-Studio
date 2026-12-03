@@ -1,12 +1,9 @@
-import {
-  AgentType,
-  ThumbnailBriefSchema,
-  VideoPipelineStatus,
-} from '@yt-studio/shared';
+import { AgentType } from '@yt-studio/shared';
 import { IDEA_AGENT_DEFINITION } from '../agents/idea.agent.js';
 import { RESEARCH_AGENT_DEFINITION } from '../agents/research.agent.js';
 import { SCRIPT_AGENT_DEFINITION } from '../agents/script.agent.js';
 import { SEO_AGENT_DEFINITION } from '../agents/seo.agent.js';
+import { THUMBNAIL_BRIEF_AGENT_DEFINITION } from '../agents/thumbnail-brief.agent.js';
 import {
   executeAgentWorkflow,
   type AgentGraphDefinition,
@@ -20,15 +17,7 @@ export const BUILTIN_AGENT_DEFINITIONS: readonly AgentGraphDefinition[] = [
   IDEA_AGENT_DEFINITION,
   SCRIPT_AGENT_DEFINITION,
   SEO_AGENT_DEFINITION,
-  {
-    agentType: AgentType.THUMBNAIL_BRIEF,
-    name: 'Thumbnail Brief Agent',
-    description: 'Designs thumbnail creative briefs validated against ThumbnailBriefSchema.',
-    promptKey: 'thumbnail.brief_generator',
-    defaultStage: VideoPipelineStatus.ASSET_PREPARATION,
-    outputSchema: ThumbnailBriefSchema,
-    maxRepairRetries: 1,
-  },
+  THUMBNAIL_BRIEF_AGENT_DEFINITION,
   {
     agentType: AgentType.MODERATION,
     name: 'Comment Moderation Agent',

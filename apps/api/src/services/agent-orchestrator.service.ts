@@ -9,6 +9,7 @@ import {
   type ResearchAgentRequestInput,
   type ScriptAgentRequestInput,
   type SeoAgentRequestInput,
+  type ThumbnailBriefRequestInput,
 } from '@yt-studio/shared';
 import {
   AgentRegistry,
@@ -105,7 +106,8 @@ export class AgentOrchestratorService {
       agentType === AgentType.RESEARCH ||
       agentType === AgentType.IDEA ||
       agentType === AgentType.SCRIPT ||
-      agentType === AgentType.SEO;
+      agentType === AgentType.SEO ||
+      agentType === AgentType.THUMBNAIL_BRIEF;
 
     if (!needsChannelEnrichment) {
       return rawInput;
@@ -139,7 +141,9 @@ export class AgentOrchestratorService {
     }
 
     if (
-      (agentType === AgentType.SCRIPT || agentType === AgentType.SEO) &&
+      (agentType === AgentType.SCRIPT ||
+        agentType === AgentType.SEO ||
+        agentType === AgentType.THUMBNAIL_BRIEF) &&
       videoId &&
       this.videos
     ) {
@@ -544,6 +548,110 @@ export class AgentOrchestratorService {
           brandVoice: input.brandVoice,
           includeTimestamps: input.includeTimestamps,
           chapterHints,
+        },
+      },
+      auditContext,
+    );
+  }
+
+  public async runThumbnailBrief(
+    workspaceId: string,
+    input: ThumbnailBriefRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedAgentRun> {
+    let resolvedTitle = input.videoTitle;
+    let resolvedHook = input.emotionalHook;
+    let resolvedChannelId = input.channelId;
+    let resolvedVideoId = input.videoId;
+    let resolvedKeyword: string | undefined;
+
+    if (input.seoRunId) {
+      const seoRun = await this.runRepo.findByIdInWorkspace(workspaceId, input.seoRunId);
+      if (!seoRun) {
+        throw new NotFoundError('Referenced SEO run not found in workspace');
+      }
+      if (!resolvedChannelId && seoRun.channelId) {
+        resolvedChannelId = seoRun.channelId;
+      }
+      if (!resolvedVideoId && seoRun.videoId) {
+        resolvedVideoId = seoRun.videoId;
+      }
+      if (seoRun.output && typeof seoRun.output === 'object') {
+        const out = seoRun.output as Record<string, unknown>;
+        if (!resolvedTitle && typeof out['recommendedTitle'] === 'string') {
+          resolvedTitle = out['recommendedTitle'].trim();
+        }
+        if (typeof out['primaryKeyword'] === 'string') {
+          resolvedKeyword = out['primaryKeyword'].trim();
+        }
+      }
+    }
+
+    if (input.scriptRunId) {
+      const scriptRun = await this.runRepo.findByIdInWorkspace(
+        workspaceId,
+        input.scriptRunId,
+      );
+      if (!scriptRun) {
+        throw new NotFoundError('Referenced script run not found in workspace');
+      }
+      if (!resolvedChannelId && scriptRun.channelId) {
+        resolvedChannelId = scriptRun.channelId;
+      }
+      if (!resolvedVideoId && scriptRun.videoId) {
+        resolvedVideoId = scriptRun.videoId;
+      }
+      if (scriptRun.output && typeof scriptRun.output === 'object') {
+        const out = scriptRun.output as Record<string, unknown>;
+        if (!resolvedTitle && typeof out['videoTitle'] === 'string') {
+          resolvedTitle = out['videoTitle'].trim();
+        }
+        if (!resolvedHook && out['hook'] && typeof out['hook'] === 'object') {
+          const hookObj = out['hook'] as Record<string, unknown>;
+          const candidateHook =
+            typeof hookObj['curiosityLoop'] === 'string' && hookObj['curiosityLoop'].trim()
+              ? hookObj['curiosityLoop'].trim()
+              : typeof hookObj['openingLine'] === 'string'
+                ? hookObj['openingLine'].trim()
+                : undefined;
+          if (candidateHook) {
+            resolvedHook = candidateHook.slice(0, 180);
+          }
+        }
+      }
+    }
+
+    if (input.videoId && this.videos) {
+      const video = await this.videos.findByIdInWorkspace(workspaceId, input.videoId);
+      if (!video) {
+        throw new NotFoundError('Referenced video not found in workspace');
+      }
+      if (!resolvedChannelId && video.channelId) {
+        resolvedChannelId = video.channelId;
+      }
+      if (!resolvedTitle && video.metadata?.title) {
+        resolvedTitle = video.metadata.title;
+      }
+    }
+
+    return this.executeRun(
+      workspaceId,
+      {
+        channelId: resolvedChannelId,
+        videoId: resolvedVideoId,
+        agentType: AgentType.THUMBNAIL_BRIEF,
+        stage: VideoPipelineStatus.ASSET_PREPARATION,
+        threadId: input.threadId,
+        preferredProvider: input.preferredProvider,
+        promptVersion: input.promptVersion,
+        input: {
+          videoTitle: resolvedTitle,
+          emotionalHook: resolvedHook,
+          visualStyle: input.visualStyle,
+          targetAudience: input.targetAudience,
+          primaryKeyword: resolvedKeyword,
+          brandColors: input.brandColors,
+          avoidClutter: input.avoidClutter,
         },
       },
       auditContext,

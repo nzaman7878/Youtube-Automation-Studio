@@ -7,6 +7,7 @@ export * from './job.schema.js';
 export * from './schedule.schema.js';
 export * from './realtime.schema.js';
 export * from './ai.schema.js';
+export * from './prompt.schema.js';
 export * from './comment.schema.js';
 export * from './analytics.schema.js';
 export * from './ab-test.schema.js';

@@ -25,3 +25,5 @@ export * from './providers/anthropic.provider.js';
 export * from './providers/mock.provider.js';
 export * from './providers/http-helpers.js';
 export * from './llm-router.service.js';
+export * from './prompts/default-prompts.js';
+export * from './prompts/prompt-registry.js';

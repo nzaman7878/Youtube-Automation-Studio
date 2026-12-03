@@ -6,6 +6,7 @@ import {
 import { IDEA_AGENT_DEFINITION } from '../agents/idea.agent.js';
 import { RESEARCH_AGENT_DEFINITION } from '../agents/research.agent.js';
 import { SCRIPT_AGENT_DEFINITION } from '../agents/script.agent.js';
+import { SEO_AGENT_DEFINITION } from '../agents/seo.agent.js';
 import {
   executeAgentWorkflow,
   type AgentGraphDefinition,
@@ -18,13 +19,7 @@ export const BUILTIN_AGENT_DEFINITIONS: readonly AgentGraphDefinition[] = [
   RESEARCH_AGENT_DEFINITION,
   IDEA_AGENT_DEFINITION,
   SCRIPT_AGENT_DEFINITION,
-  {
-    agentType: AgentType.SEO,
-    name: 'SEO Agent',
-    description: 'Produces searchable title variants, structured descriptions, and relevant tags.',
-    promptKey: 'seo.metadata_pack',
-    defaultStage: VideoPipelineStatus.SEO_REVIEW,
-  },
+  SEO_AGENT_DEFINITION,
   {
     agentType: AgentType.THUMBNAIL_BRIEF,
     name: 'Thumbnail Brief Agent',

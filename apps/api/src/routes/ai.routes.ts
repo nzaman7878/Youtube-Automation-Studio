@@ -14,6 +14,7 @@ import {
   ResearchAgentRequestSchema,
   ScriptAgentRequestSchema,
   SeedPromptsRequestSchema,
+  SeoAgentRequestSchema,
 } from '@yt-studio/shared';
 import { AgentController, agentController } from '../controllers/agent.controller.js';
 import { AiController, aiController } from '../controllers/ai.controller.js';
@@ -199,6 +200,15 @@ export function createAiRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(ScriptAgentRequestSchema),
     agentCtrl.runScript,
+  );
+
+  router.post(
+    '/seo',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(SeoAgentRequestSchema),
+    agentCtrl.runSeo,
   );
 
   return router;

@@ -5,6 +5,7 @@ import {
   type ListAgentRunsQueryInput,
   type ResearchAgentRequestInput,
   type ScriptAgentRequestInput,
+  type SeoAgentRequestInput,
 } from '@yt-studio/shared';
 import { BadRequestError, UnauthorizedError } from '../errors/app-error.js';
 import { type AuthenticatedRequest } from '../middlewares/auth.middleware.js';
@@ -116,6 +117,23 @@ export class AgentController {
       const run = await this.service.runScript(
         getWorkspaceContextId(req),
         req.body as ScriptAgentRequestInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, { run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public runSeo = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const run = await this.service.runSeo(
+        getWorkspaceContextId(req),
+        req.body as SeoAgentRequestInput,
         getAuditContext(req),
       );
       sendCreated(res, { run });

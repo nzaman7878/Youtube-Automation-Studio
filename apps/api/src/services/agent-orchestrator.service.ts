@@ -8,6 +8,7 @@ import {
   type ListAgentRunsQueryInput,
   type ResearchAgentRequestInput,
   type ScriptAgentRequestInput,
+  type SeoAgentRequestInput,
 } from '@yt-studio/shared';
 import {
   AgentRegistry,
@@ -103,7 +104,8 @@ export class AgentOrchestratorService {
     const needsChannelEnrichment =
       agentType === AgentType.RESEARCH ||
       agentType === AgentType.IDEA ||
-      agentType === AgentType.SCRIPT;
+      agentType === AgentType.SCRIPT ||
+      agentType === AgentType.SEO;
 
     if (!needsChannelEnrichment) {
       return rawInput;
@@ -136,7 +138,11 @@ export class AgentOrchestratorService {
       }
     }
 
-    if (agentType === AgentType.SCRIPT && videoId && this.videos) {
+    if (
+      (agentType === AgentType.SCRIPT || agentType === AgentType.SEO) &&
+      videoId &&
+      this.videos
+    ) {
       const video = await this.videos.findByIdInWorkspace(workspaceId, videoId);
       if (video) {
         if (enriched['videoTitle'] === undefined && video.metadata?.title) {
@@ -424,6 +430,120 @@ export class AgentOrchestratorService {
           ctaGoal: input.ctaGoal,
           preferredCtaType: input.preferredCtaType,
           ideaContext: resolvedIdeaContext,
+        },
+      },
+      auditContext,
+    );
+  }
+
+  public async runSeo(
+    workspaceId: string,
+    input: SeoAgentRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedAgentRun> {
+    let resolvedTitle = input.videoTitle;
+    let resolvedSummary = input.summary;
+    let resolvedChannelId = input.channelId;
+    let resolvedVideoId = input.videoId;
+    let chapterHints: Array<{ timestamp: string; title: string }> = [];
+
+    if (input.scriptRunId) {
+      const scriptRun = await this.runRepo.findByIdInWorkspace(
+        workspaceId,
+        input.scriptRunId,
+      );
+      if (!scriptRun) {
+        throw new NotFoundError('Referenced script run not found in workspace');
+      }
+      if (!resolvedChannelId && scriptRun.channelId) {
+        resolvedChannelId = scriptRun.channelId;
+      }
+      if (!resolvedVideoId && scriptRun.videoId) {
+        resolvedVideoId = scriptRun.videoId;
+      }
+
+      if (scriptRun.output && typeof scriptRun.output === 'object') {
+        const out = scriptRun.output as Record<string, unknown>;
+        if (!resolvedTitle && typeof out['videoTitle'] === 'string') {
+          resolvedTitle = out['videoTitle'].trim();
+        }
+
+        const summarySegments: string[] = [];
+        const hook = out['hook'];
+        if (hook && typeof hook === 'object') {
+          const line = (hook as Record<string, unknown>)['openingLine'];
+          if (typeof line === 'string' && line.trim()) {
+            summarySegments.push(`Hook: ${line.trim()}`);
+          }
+        }
+
+        if (Array.isArray(out['sections'])) {
+          const sectionTitles: string[] = [];
+          for (const sec of out['sections'] as Array<Record<string, unknown>>) {
+            const heading = typeof sec?.['heading'] === 'string' ? sec['heading'].trim() : '';
+            const ts =
+              typeof sec?.['timestampStart'] === 'string' ? sec['timestampStart'].trim() : '';
+            if (heading) {
+              sectionTitles.push(heading);
+              if (ts) {
+                chapterHints.push({ timestamp: ts, title: heading });
+              }
+            }
+          }
+          if (chapterHints.length > 0 && chapterHints[0]?.timestamp !== '00:00') {
+            chapterHints = [{ timestamp: '00:00', title: 'Intro & Hook' }, ...chapterHints];
+          }
+          if (sectionTitles.length > 0) {
+            summarySegments.push(`Covers: ${sectionTitles.join(' | ')}`);
+          }
+        }
+
+        const derived = summarySegments.join(' — ');
+        if (derived) {
+          resolvedSummary = resolvedSummary ? `${resolvedSummary} | ${derived}` : derived;
+        }
+      }
+    }
+
+    if (input.videoId && this.videos) {
+      const video = await this.videos.findByIdInWorkspace(workspaceId, input.videoId);
+      if (!video) {
+        throw new NotFoundError('Referenced video not found in workspace');
+      }
+      if (!resolvedChannelId && video.channelId) {
+        resolvedChannelId = video.channelId;
+      }
+      if (!resolvedTitle && video.metadata?.title) {
+        resolvedTitle = video.metadata.title;
+      }
+      if (!resolvedSummary && video.metadata?.description) {
+        resolvedSummary = video.metadata.description;
+      }
+    }
+
+    if (!resolvedSummary && resolvedTitle) {
+      resolvedSummary = `Optimize YouTube search and browse packaging for "${resolvedTitle}".`;
+    }
+
+    return this.executeRun(
+      workspaceId,
+      {
+        channelId: resolvedChannelId,
+        videoId: resolvedVideoId,
+        agentType: AgentType.SEO,
+        stage: VideoPipelineStatus.SEO_REVIEW,
+        threadId: input.threadId,
+        preferredProvider: input.preferredProvider,
+        promptVersion: input.promptVersion,
+        input: {
+          videoTitle: resolvedTitle,
+          primaryKeyword: input.primaryKeyword,
+          summary: resolvedSummary,
+          secondaryKeywords: input.secondaryKeywords,
+          targetAudience: input.targetAudience,
+          brandVoice: input.brandVoice,
+          includeTimestamps: input.includeTimestamps,
+          chapterHints,
         },
       },
       auditContext,

@@ -457,3 +457,91 @@ export type ScriptBRollCue = z.infer<typeof ScriptBRollCueSchema>;
 export type ScriptClosingCta = z.infer<typeof ScriptClosingCtaSchema>;
 export type ScriptAgentOutput = z.infer<typeof ScriptAgentOutputSchema>;
 export type ScriptAgentRequestInput = z.infer<typeof ScriptAgentRequestSchema>;
+
+export const SeoTitleAngleEnum = z.enum([
+  'SEARCH',
+  'BROWSE_CTR',
+  'HOW_TO',
+  'CONTRARIAN',
+  'LISTICLE',
+]);
+export type SeoTitleAngle = z.infer<typeof SeoTitleAngleEnum>;
+
+export const SeoTitleVariantSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(3)
+    .max(100, 'YouTube video title cannot exceed 100 characters'),
+  angle: SeoTitleAngleEnum.default('SEARCH'),
+  characterCount: z.number().int().min(1).max(100),
+  ctrScore: z.number().min(0).max(100).default(80),
+  rationale: z.string().trim().max(400).optional(),
+  recommended: z.boolean().default(false),
+});
+
+export const SeoChapterMarkerSchema = z.object({
+  timestamp: z.string().trim().min(3).max(20),
+  title: z.string().trim().min(1).max(120),
+});
+
+export const SeoAgentOutputSchema = z.object({
+  primaryKeyword: z.string().trim().min(1).max(120),
+  titleVariants: z.array(SeoTitleVariantSchema).min(1).max(5),
+  recommendedTitle: z.string().trim().min(3).max(100),
+  description: z
+    .string()
+    .trim()
+    .min(10)
+    .max(5000, 'YouTube video description cannot exceed 5000 characters'),
+  tags: z
+    .array(z.string().trim().min(1).max(100))
+    .max(15)
+    .default([])
+    .refine(
+      (tags) => tags.join(',').length <= 500,
+      'Total character count of YouTube tags joined with commas must not exceed 500 characters',
+    ),
+  chapters: z.array(SeoChapterMarkerSchema).default([]),
+  hashtags: z.array(z.string().trim().min(2).max(60)).max(5).default([]),
+  seoScore: z.number().int().min(0).max(100).optional(),
+});
+
+export const SeoAgentRequestSchema = z
+  .object({
+    workspaceId: z.string().trim().min(1).optional(),
+    channelId: z.string().trim().min(1).optional(),
+    videoId: z.string().trim().min(1).optional(),
+    scriptRunId: z.string().trim().min(1).optional(),
+    videoTitle: z
+      .string()
+      .trim()
+      .min(2, 'videoTitle must be at least 2 characters')
+      .max(200)
+      .optional(),
+    primaryKeyword: z
+      .string()
+      .trim()
+      .min(1, 'primaryKeyword is required')
+      .max(120),
+    summary: z.string().trim().min(5).max(3000).optional(),
+    secondaryKeywords: z.array(z.string().trim().min(1).max(80)).max(15).default([]),
+    targetAudience: z.string().trim().max(200).optional(),
+    brandVoice: z.string().trim().max(300).optional(),
+    includeTimestamps: z.boolean().default(true),
+    threadId: z.string().trim().min(1).max(120).optional(),
+    preferredProvider: LlmProviderEnum.optional(),
+    promptVersion: z.coerce.number().int().positive().optional(),
+  })
+  .refine(
+    (data) => Boolean(data.videoTitle || data.videoId || data.scriptRunId),
+    {
+      message: 'Either videoTitle, videoId, or scriptRunId must be provided',
+      path: ['videoTitle'],
+    },
+  );
+
+export type SeoTitleVariant = z.infer<typeof SeoTitleVariantSchema>;
+export type SeoChapterMarker = z.infer<typeof SeoChapterMarkerSchema>;
+export type SeoAgentOutput = z.infer<typeof SeoAgentOutputSchema>;
+export type SeoAgentRequestInput = z.infer<typeof SeoAgentRequestSchema>;

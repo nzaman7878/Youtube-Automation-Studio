@@ -3,6 +3,7 @@ import {
   ThumbnailBriefSchema,
   VideoPipelineStatus,
 } from '@yt-studio/shared';
+import { IDEA_AGENT_DEFINITION } from '../agents/idea.agent.js';
 import { RESEARCH_AGENT_DEFINITION } from '../agents/research.agent.js';
 import {
   executeAgentWorkflow,
@@ -14,13 +15,7 @@ import {
 
 export const BUILTIN_AGENT_DEFINITIONS: readonly AgentGraphDefinition[] = [
   RESEARCH_AGENT_DEFINITION,
-  {
-    agentType: AgentType.IDEA,
-    name: 'Idea Generation Agent',
-    description: 'Synthesizes high-CTR video ideas scored for demand, curiosity, and uniqueness.',
-    promptKey: 'idea.concept_scoring',
-    defaultStage: VideoPipelineStatus.IDEA,
-  },
+  IDEA_AGENT_DEFINITION,
   {
     agentType: AgentType.SCRIPT,
     name: 'Script Agent',

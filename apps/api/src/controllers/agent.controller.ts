@@ -1,6 +1,7 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import {
   type ExecuteAgentRunInput,
+  type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
   type ResearchAgentRequestInput,
 } from '@yt-studio/shared';
@@ -80,6 +81,23 @@ export class AgentController {
       const run = await this.service.runResearch(
         getWorkspaceContextId(req),
         req.body as ResearchAgentRequestInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, { run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public runIdeas = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const run = await this.service.runIdeas(
+        getWorkspaceContextId(req),
+        req.body as IdeaAgentRequestInput,
         getAuditContext(req),
       );
       sendCreated(res, { run });

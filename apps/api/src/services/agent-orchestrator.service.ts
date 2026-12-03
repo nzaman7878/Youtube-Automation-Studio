@@ -4,6 +4,7 @@ import {
   AuditTarget,
   VideoPipelineStatus,
   type ExecuteAgentRunInput,
+  type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
   type ResearchAgentRequestInput,
 } from '@yt-studio/shared';
@@ -97,7 +98,10 @@ export class AgentOrchestratorService {
     channelId: string | undefined,
     rawInput: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    if (agentType !== AgentType.RESEARCH || !channelId) {
+    if (
+      (agentType !== AgentType.RESEARCH && agentType !== AgentType.IDEA) ||
+      !channelId
+    ) {
       return rawInput;
     }
 
@@ -238,6 +242,65 @@ export class AgentOrchestratorService {
           competitorHandles: input.competitorHandles,
           competitorSummary: input.competitorSummary,
           seedKeywords: input.seedKeywords,
+        },
+      },
+      auditContext,
+    );
+  }
+
+  public async runIdeas(
+    workspaceId: string,
+    input: IdeaAgentRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedAgentRun> {
+    let researchContext = input.researchContext;
+
+    if (input.researchRunId) {
+      const researchRun = await this.runRepo.findByIdInWorkspace(
+        workspaceId,
+        input.researchRunId,
+      );
+      if (!researchRun) {
+        throw new NotFoundError('Referenced research run not found in workspace');
+      }
+      if (researchRun.output && typeof researchRun.output === 'object') {
+        const out = researchRun.output as Record<string, unknown>;
+        const summary =
+          typeof out['executiveSummary'] === 'string' ? out['executiveSummary'] : '';
+        const angles = Array.isArray(out['trendingAngles'])
+          ? out['trendingAngles']
+              .map((a) =>
+                a && typeof a === 'object' ? (a as Record<string, unknown>)['title'] : undefined,
+              )
+              .filter((t): t is string => typeof t === 'string')
+          : [];
+        const derived = [summary, angles.length > 0 ? `Angles: ${angles.join(', ')}` : '']
+          .filter(Boolean)
+          .join(' | ');
+        if (derived) {
+          researchContext = researchContext
+            ? `${researchContext} | ${derived}`
+            : derived;
+        }
+      }
+    }
+
+    return this.executeRun(
+      workspaceId,
+      {
+        channelId: input.channelId,
+        agentType: AgentType.IDEA,
+        stage: VideoPipelineStatus.IDEA,
+        threadId: input.threadId,
+        preferredProvider: input.preferredProvider,
+        promptVersion: input.promptVersion,
+        input: {
+          topic: input.topic,
+          brandVoice: input.brandVoice,
+          targetAudience: input.targetAudience,
+          preferredFormat: input.preferredFormat,
+          count: input.count,
+          researchContext,
         },
       },
       auditContext,

@@ -32,3 +32,4 @@ export * from './framework/checkpointer.js';
 export * from './framework/agent-runtime.js';
 export * from './framework/agent-registry.js';
 export * from './agents/research.agent.js';
+export * from './agents/idea.agent.js';

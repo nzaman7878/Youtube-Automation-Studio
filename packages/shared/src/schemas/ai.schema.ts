@@ -327,3 +327,45 @@ export type CompetitorGap = z.infer<typeof CompetitorGapSchema>;
 export type ResearchKeyword = z.infer<typeof ResearchKeywordSchema>;
 export type ResearchAgentOutput = z.infer<typeof ResearchAgentOutputSchema>;
 export type ResearchAgentRequestInput = z.infer<typeof ResearchAgentRequestSchema>;
+
+export const IdeaFormatEnum = z.enum(['LONG_FORM', 'SHORTS', 'SERIES']);
+export type IdeaFormat = z.infer<typeof IdeaFormatEnum>;
+
+export const IdeaCandidateSchema = z.object({
+  titleHook: z.string().trim().min(3).max(160),
+  premise: z.string().trim().min(5).max(800),
+  targetFormat: IdeaFormatEnum.default('LONG_FORM'),
+  curiosityScore: z.number().min(0).max(100).default(75),
+  demandScore: z.number().min(0).max(100).default(75),
+  noveltyScore: z.number().min(0).max(100).default(75),
+  ctrPotentialScore: z.number().min(0).max(100),
+  rationale: z.string().trim().min(3).max(600),
+  suggestedKeywords: z.array(z.string().trim().min(1)).default([]),
+  recommended: z.boolean().default(false),
+});
+
+export const IdeaAgentOutputSchema = z.object({
+  topic: z.string().trim().min(1).max(200),
+  candidates: z.array(IdeaCandidateSchema).min(1),
+  topPickTitle: z.string().trim().min(1).max(160),
+  rankingStrategy: z.string().trim().max(400).optional(),
+});
+
+export const IdeaAgentRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  channelId: z.string().trim().min(1).optional(),
+  researchRunId: z.string().trim().min(1).optional(),
+  topic: z.string().trim().min(2, 'topic is required').max(200),
+  brandVoice: z.string().trim().max(300).optional(),
+  targetAudience: z.string().trim().max(200).optional(),
+  preferredFormat: IdeaFormatEnum.optional(),
+  count: z.coerce.number().int().min(1).max(15).default(5),
+  researchContext: z.string().trim().max(2000).optional(),
+  threadId: z.string().trim().min(1).max(120).optional(),
+  preferredProvider: LlmProviderEnum.optional(),
+  promptVersion: z.coerce.number().int().positive().optional(),
+});
+
+export type IdeaCandidate = z.infer<typeof IdeaCandidateSchema>;
+export type IdeaAgentOutput = z.infer<typeof IdeaAgentOutputSchema>;
+export type IdeaAgentRequestInput = z.infer<typeof IdeaAgentRequestSchema>;

@@ -5,6 +5,7 @@ import {
   CreatePromptTemplateRequestSchema,
   CreatePromptVersionRequestSchema,
   ExecuteAgentRunRequestSchema,
+  IdeaAgentRequestSchema,
   ListAgentRunsQuerySchema,
   ListAiAuditsQuerySchema,
   ListPromptTemplatesQuerySchema,
@@ -179,6 +180,15 @@ export function createAiRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(ResearchAgentRequestSchema),
     agentCtrl.runResearch,
+  );
+
+  router.post(
+    '/ideas',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(IdeaAgentRequestSchema),
+    agentCtrl.runIdeas,
   );
 
   return router;

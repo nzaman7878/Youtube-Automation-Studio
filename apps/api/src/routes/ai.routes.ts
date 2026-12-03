@@ -4,12 +4,15 @@ import {
   AiUsageSummaryQuerySchema,
   CreatePromptTemplateRequestSchema,
   CreatePromptVersionRequestSchema,
+  ExecuteAgentRunRequestSchema,
+  ListAgentRunsQuerySchema,
   ListAiAuditsQuerySchema,
   ListPromptTemplatesQuerySchema,
   Permission,
   RenderPromptRequestSchema,
   SeedPromptsRequestSchema,
 } from '@yt-studio/shared';
+import { AgentController, agentController } from '../controllers/agent.controller.js';
 import { AiController, aiController } from '../controllers/ai.controller.js';
 import {
   PromptController,
@@ -24,6 +27,7 @@ export function createAiRouter(
   controller: AiController = aiController,
   workspaceMemberGuard: RequestHandler = requireWorkspaceMember,
   promptCtrl: PromptController = promptController,
+  agentCtrl: AgentController = agentController,
 ): Router {
   const router = Router();
 
@@ -130,6 +134,41 @@ export function createAiRouter(
     workspaceMemberGuard,
     requirePermission(Permission.WORKFLOW_MANAGE),
     promptCtrl.remove,
+  );
+
+  // LangGraph Agent Framework & Run Orchestration endpoints
+  router.get(
+    '/agents',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    agentCtrl.listAgents,
+  );
+
+  router.get(
+    '/runs',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ListAgentRunsQuerySchema),
+    agentCtrl.listRuns,
+  );
+
+  router.get(
+    '/runs/:runId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    agentCtrl.getRun,
+  );
+
+  router.post(
+    '/runs',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(ExecuteAgentRunRequestSchema),
+    agentCtrl.executeRun,
   );
 
   return router;

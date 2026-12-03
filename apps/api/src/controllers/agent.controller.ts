@@ -1,0 +1,108 @@
+import { type NextFunction, type Request, type Response } from 'express';
+import {
+  type ExecuteAgentRunInput,
+  type ListAgentRunsQueryInput,
+} from '@yt-studio/shared';
+import { BadRequestError, UnauthorizedError } from '../errors/app-error.js';
+import { type AuthenticatedRequest } from '../middlewares/auth.middleware.js';
+import { type ValidatedQueryRequest } from '../middlewares/validate.middleware.js';
+import {
+  agentOrchestratorService,
+  type AgentOrchestratorService,
+} from '../services/agent-orchestrator.service.js';
+import { sendCreated, sendSuccess } from '../utils/response.js';
+
+function getWorkspaceContextId(req: Request): string {
+  const authReq = req as AuthenticatedRequest;
+  if (!authReq.workspaceContext) {
+    throw new UnauthorizedError('Workspace context missing');
+  }
+  return authReq.workspaceContext.workspaceId;
+}
+
+function getRequiredParam(req: Request, key: string, label: string): string {
+  const raw = req.params[key];
+  if (typeof raw !== 'string' || raw.trim().length === 0) {
+    throw new BadRequestError(`${label} is required`);
+  }
+  return raw.trim();
+}
+
+function getAuditContext(req: Request) {
+  const authReq = req as AuthenticatedRequest;
+  return {
+    actorUserId: authReq.authUser?.id,
+    ipAddress: req.ip,
+    userAgent: req.get('user-agent'),
+  };
+}
+
+export class AgentController {
+  private readonly service: AgentOrchestratorService;
+
+  constructor(service: AgentOrchestratorService = agentOrchestratorService) {
+    this.service = service;
+  }
+
+  public listAgents = (_req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const agents = this.service.listAgents();
+      sendSuccess(res, { agents });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public executeRun = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const run = await this.service.executeRun(
+        getWorkspaceContextId(req),
+        req.body as ExecuteAgentRunInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, { run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listRuns = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ListAgentRunsQueryInput>).validatedQuery ?? {
+          page: 1,
+          limit: 20,
+        };
+      const result = await this.service.listRuns(getWorkspaceContextId(req), query);
+      sendSuccess(res, result.runs, 200, { pagination: result.pagination });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public getRun = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const run = await this.service.getRun(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'runId', 'Run ID'),
+      );
+      sendSuccess(res, { run });
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+export const agentController = new AgentController();

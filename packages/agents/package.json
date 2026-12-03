@@ -20,7 +20,10 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@yt-studio/shared": "workspace:*"
+    "@langchain/core": "^1.5.1",
+    "@langchain/langgraph": "^1.7.6",
+    "@yt-studio/shared": "workspace:*",
+    "zod": "^3.24.2"
   },
   "devDependencies": {
     "@types/node": "^22.13.9",

@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 50 / 110 (45.5%)
-- **Current Active Phase:** Phase 50 complete. Ready for Phase 51.
+- **Completed:** 51 / 110 (46.4%)
+- **Current Active Phase:** Phase 51 complete. Ready for Phase 52.
 
 ---
 
@@ -77,7 +77,7 @@
 ### F. AI Agent Layer (49–64)
 - [x] ✅ **Phase 49:** LLM provider abstraction + cost tracking
 - [x] ✅ **Phase 50:** Prompt registry + versioning
-- [ ] ⬜ **Phase 51:** Agent framework (LangGraph) setup
+- [x] ✅ **Phase 51:** Agent framework (LangGraph) setup
 - [ ] ⬜ **Phase 52:** Research agent (trends, niche, competitors)
 - [ ] ⬜ **Phase 53:** Idea generation agent
 - [ ] ⬜ **Phase 54:** Script agent (hook, structure, CTA)

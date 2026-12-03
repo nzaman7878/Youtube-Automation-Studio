@@ -1,0 +1,105 @@
+import mongoose, { Schema, type Document, type Model } from 'mongoose';
+import {
+  AgentRunStatusEnum,
+  AgentType,
+  VideoPipelineStatus,
+  type AgentRunStatus,
+  type AgentStepTrace,
+  type TokenUsage,
+} from '@yt-studio/shared';
+import { toJSONPlugin } from '../database/plugins/toJSON.plugin.js';
+import {
+  softDeletePlugin,
+  type SoftDeleteDocument,
+} from '../database/plugins/soft-delete.plugin.js';
+
+export interface IAgentRunDocument extends Document, SoftDeleteDocument {
+  workspaceId: string;
+  channelId?: string;
+  videoId?: string;
+  agentType: AgentType;
+  stage?: VideoPipelineStatus;
+  threadId: string;
+  checkpointThreadKey: string;
+  status: AgentRunStatus;
+  input: Record<string, unknown>;
+  output?: Record<string, unknown>;
+  rawOutput: string;
+  stepTraces: AgentStepTrace[];
+  tokenUsage: TokenUsage;
+  costUsd: number;
+  durationMs: number;
+  errorMessage?: string;
+  createdByUserId?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const AgentStepTraceSubSchema = new Schema<AgentStepTrace>(
+  {
+    node: { type: String, required: true },
+    status: { type: String, enum: ['STARTED', 'COMPLETED', 'FAILED'], required: true },
+    startedAt: { type: Date, required: true },
+    finishedAt: { type: Date },
+    durationMs: { type: Number, min: 0 },
+    outputSummary: { type: String, maxlength: 500 },
+    error: { type: String, maxlength: 500 },
+  },
+  { _id: false },
+);
+
+const AgentRunTokenUsageSubSchema = new Schema<TokenUsage>(
+  {
+    promptTokens: { type: Number, required: true, min: 0, default: 0 },
+    completionTokens: { type: Number, required: true, min: 0, default: 0 },
+    totalTokens: { type: Number, required: true, min: 0, default: 0 },
+  },
+  { _id: false },
+);
+
+const AgentRunSchema = new Schema<IAgentRunDocument>(
+  {
+    workspaceId: { type: String, required: true, index: true },
+    channelId: { type: String, index: true },
+    videoId: { type: String, index: true },
+    agentType: {
+      type: String,
+      enum: Object.values(AgentType),
+      required: true,
+      index: true,
+    },
+    stage: { type: String, enum: Object.values(VideoPipelineStatus) },
+    threadId: { type: String, required: true, index: true },
+    checkpointThreadKey: { type: String, required: true },
+    status: {
+      type: String,
+      enum: AgentRunStatusEnum.options,
+      required: true,
+      default: 'PENDING',
+      index: true,
+    },
+    input: { type: Schema.Types.Mixed, default: () => ({}) },
+    output: { type: Schema.Types.Mixed },
+    rawOutput: { type: String, default: '' },
+    stepTraces: { type: [AgentStepTraceSubSchema], default: [] },
+    tokenUsage: { type: AgentRunTokenUsageSubSchema, required: true },
+    costUsd: { type: Number, required: true, min: 0, default: 0 },
+    durationMs: { type: Number, required: true, min: 0, default: 0 },
+    errorMessage: { type: String },
+    createdByUserId: { type: String },
+  },
+  {
+    timestamps: true,
+    collection: 'agent_runs',
+  },
+);
+
+AgentRunSchema.index({ workspaceId: 1, createdAt: -1 });
+AgentRunSchema.index({ workspaceId: 1, threadId: 1, createdAt: -1 });
+
+AgentRunSchema.plugin(toJSONPlugin);
+AgentRunSchema.plugin(softDeletePlugin);
+
+export const AgentRunModel: Model<IAgentRunDocument> =
+  (mongoose.models['AgentRun'] as Model<IAgentRunDocument> | undefined) ||
+  mongoose.model<IAgentRunDocument>('AgentRun', AgentRunSchema);

@@ -227,3 +227,48 @@ export interface WorkspaceAiUsageSummary {
   byProvider: Record<LlmProvider, AiUsageBucketSummary>;
   byAgentType: Partial<Record<AgentType, AiUsageBucketSummary>>;
 }
+
+export const AgentRunStatusEnum = z.enum([
+  'PENDING',
+  'RUNNING',
+  'AWAITING_APPROVAL',
+  'COMPLETED',
+  'FAILED',
+  'CANCELLED',
+]);
+export type AgentRunStatus = z.infer<typeof AgentRunStatusEnum>;
+
+export const AgentStepTraceSchema = z.object({
+  node: z.string().trim().min(1),
+  status: z.enum(['STARTED', 'COMPLETED', 'FAILED']),
+  startedAt: z.date(),
+  finishedAt: z.date().optional(),
+  durationMs: z.number().nonnegative().optional(),
+  outputSummary: z.string().max(500).optional(),
+  error: z.string().max(500).optional(),
+});
+export type AgentStepTrace = z.infer<typeof AgentStepTraceSchema>;
+
+export const ExecuteAgentRunRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  channelId: z.string().trim().min(1).optional(),
+  videoId: z.string().trim().min(1).optional(),
+  agentType: AgentTypeSchema,
+  stage: VideoPipelineStatusSchema.optional(),
+  input: z.record(z.unknown()).default({}),
+  threadId: z.string().trim().min(1).max(120).optional(),
+  preferredProvider: LlmProviderEnum.optional(),
+  promptVersion: z.coerce.number().int().positive().optional(),
+});
+export type ExecuteAgentRunInput = z.infer<typeof ExecuteAgentRunRequestSchema>;
+
+export const ListAgentRunsQuerySchema = z.object({
+  agentType: AgentTypeSchema.optional(),
+  status: AgentRunStatusEnum.optional(),
+  channelId: z.string().trim().min(1).optional(),
+  videoId: z.string().trim().min(1).optional(),
+  threadId: z.string().trim().min(1).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type ListAgentRunsQueryInput = z.infer<typeof ListAgentRunsQuerySchema>;

@@ -38,9 +38,9 @@ describe('Phase 50: Prompt registry & template versioning (@yt-studio/agents)', 
     expect(missing.missingRequired).toEqual(['topic']);
   });
 
-  it('ships default builtin prompts for all 7 AgentTypes', () => {
+  it('ships default builtin prompts for all AgentTypes', () => {
     const keys = defaultPromptRegistry.listKeys();
-    expect(keys).toHaveLength(7);
+    expect(keys).toHaveLength(Object.values(AgentType).length);
 
     const agentTypes = new Set(DEFAULT_AGENT_PROMPTS.map((p) => p.agentType));
     expect(agentTypes).toEqual(new Set(Object.values(AgentType)));

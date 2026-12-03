@@ -1,5 +1,6 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import {
+  type ContentCalendarRequestInput,
   type ExecuteAgentRunInput,
   type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
@@ -152,6 +153,23 @@ export class AgentController {
       const run = await this.service.runThumbnailBrief(
         getWorkspaceContextId(req),
         req.body as ThumbnailBriefRequestInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, { run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public runContentCalendar = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const run = await this.service.runContentCalendar(
+        getWorkspaceContextId(req),
+        req.body as ContentCalendarRequestInput,
         getAuditContext(req),
       );
       sendCreated(res, { run });

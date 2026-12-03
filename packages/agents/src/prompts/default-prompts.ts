@@ -123,6 +123,27 @@ export const DEFAULT_AGENT_PROMPTS: readonly BuiltinPromptDefinition[] = [
     responseFormat: 'json',
   },
   {
+    key: 'calendar.schedule_planner',
+    name: 'Content Calendar & Cadence Planner',
+    description: 'Builds balanced multi-week YouTube publishing calendars avoiding upload collisions.',
+    agentType: AgentType.CONTENT_CALENDAR,
+    version: 1,
+    systemPrompt:
+      'You are an editorial YouTube programming director for {{channelName}}. Balance content pillars, respect spacing constraints, and return strict JSON.',
+    userPromptTemplate:
+      'Plan a {{horizonDays}}-day "{{cadence}}" publishing schedule from brief: {{schedulingBrief}}. Return JSON with horizonDays, timezone, cadenceSummary, and slots (slotDate YYYY-MM-DD, dayOfWeek, title, format, pillar, priority, rationale).',
+    variables: [
+      { name: 'channelName', required: false, defaultValue: 'this channel' },
+      { name: 'horizonDays', required: false, defaultValue: '28' },
+      { name: 'cadence', required: true },
+      { name: 'schedulingBrief', required: true },
+    ],
+    preferredProvider: 'gemini',
+    temperature: 0.35,
+    maxTokens: 2048,
+    responseFormat: 'json',
+  },
+  {
     key: 'moderation.comment_classify',
     name: 'Comment Triage & Reply Drafting',
     description: 'Classifies viewer comments (QUESTION, PRAISE, CRITIQUE, SPAM, TOXIC) and drafts replies.',

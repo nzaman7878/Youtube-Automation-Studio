@@ -373,7 +373,7 @@ describe('Phase 51: API LangGraph agent orchestration (/api/v1/ai/agents & /runs
       .set('Authorization', `Bearer ${viewerToken}`)
       .set('x-workspace-id', workspaceId);
     expect(agentsRes.status).toBe(200);
-    expect(agentsRes.body.data.agents).toHaveLength(7);
+    expect(agentsRes.body.data.agents).toHaveLength(Object.values(AgentType).length);
 
     // VIEWER cannot trigger agent execution -> 403
     const forbiddenRun = await request(app)

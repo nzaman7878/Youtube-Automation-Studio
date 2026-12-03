@@ -397,13 +397,13 @@ describe('Phase 50: Prompt registry + versioning API (/api/v1/ai/prompts)', () =
     expect(fallbackRender.status).toBe(200);
     expect(fallbackRender.body.data.rendered.source).toBe('builtin');
 
-    // Seed all 7 default templates
+    // Seed all default templates
     const seedRes = await request(app)
       .post('/api/v1/ai/prompts/seed-defaults')
       .set('Authorization', `Bearer ${adminToken}`)
       .set('x-workspace-id', workspaceId);
     expect(seedRes.status).toBe(201);
-    expect(seedRes.body.data.prompts).toHaveLength(7);
+    expect(seedRes.body.data.prompts).toHaveLength(Object.values(AgentType).length);
 
     // Filter by agentType & search
     const listRes = await request(app)

@@ -8,6 +8,7 @@ export enum AgentType {
   SCRIPT = 'SCRIPT',
   SEO = 'SEO',
   THUMBNAIL_BRIEF = 'THUMBNAIL_BRIEF',
+  CONTENT_CALENDAR = 'CONTENT_CALENDAR',
   MODERATION = 'MODERATION',
   ANALYTICS = 'ANALYTICS',
 }
@@ -587,3 +588,82 @@ export const ThumbnailBriefRequestSchema = z
 
 export type ThumbnailBriefVariant = z.infer<typeof ThumbnailBriefVariantSchema>;
 export type ThumbnailBriefRequestInput = z.infer<typeof ThumbnailBriefRequestSchema>;
+
+export const CalendarCadenceEnum = z.enum([
+  'WEEKLY',
+  'BIWEEKLY',
+  'THREE_PER_WEEK',
+  'DAILY',
+  'CUSTOM',
+]);
+export type CalendarCadence = z.infer<typeof CalendarCadenceEnum>;
+
+export const CalendarSlotPriorityEnum = z.enum([
+  'ANCHOR',
+  'GROWTH',
+  'EXPERIMENT',
+  'SHORTS_FUNNEL',
+]);
+export type CalendarSlotPriority = z.infer<typeof CalendarSlotPriorityEnum>;
+
+export const CalendarWeekdayEnum = z.enum([
+  'MON',
+  'TUE',
+  'WED',
+  'THU',
+  'FRI',
+  'SAT',
+  'SUN',
+]);
+export type CalendarWeekday = z.infer<typeof CalendarWeekdayEnum>;
+
+export const CalendarPublishSlotSchema = z.object({
+  slotDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'slotDate must be formatted as YYYY-MM-DD'),
+  recommendedPublishTimeUtc: z.string().trim().min(4).max(40).optional(),
+  dayOfWeek: z.string().trim().min(3).max(20),
+  videoId: z.string().trim().min(1).optional(),
+  title: z.string().trim().min(2).max(160),
+  format: IdeaFormatEnum.default('LONG_FORM'),
+  pillar: z.string().trim().min(1).max(80).default('Core Educational'),
+  priority: CalendarSlotPriorityEnum.default('GROWTH'),
+  rationale: z.string().trim().min(3).max(500),
+  conflictResolved: z.boolean().default(false),
+});
+
+export const ContentCalendarAgentOutputSchema = z.object({
+  horizonDays: z.number().int().min(7).max(90),
+  timezone: z.string().trim().min(1).max(60).default('UTC'),
+  cadenceSummary: z.string().trim().min(5).max(500),
+  slots: z.array(CalendarPublishSlotSchema).min(1),
+  spacingWarnings: z.array(z.string().trim().max(240)).default([]),
+  pillarBalance: z.record(z.number().int().nonnegative()).default({}),
+});
+
+export const ContentCalendarRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  channelId: z.string().trim().min(1).optional(),
+  ideaRunId: z.string().trim().min(1).optional(),
+  startDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'startDate must be formatted as YYYY-MM-DD')
+    .optional(),
+  horizonDays: z.coerce.number().int().min(7).max(90).default(28),
+  cadence: CalendarCadenceEnum.default('BIWEEKLY'),
+  preferredPublishDays: z.array(CalendarWeekdayEnum).max(7).default([]),
+  preferredPublishHourUtc: z.coerce.number().int().min(0).max(23).default(15),
+  minSpacingDays: z.coerce.number().int().min(1).max(14).default(2),
+  timezone: z.string().trim().min(1).max(60).default('UTC'),
+  backlogTitles: z.array(z.string().trim().min(2).max(160)).max(25).default([]),
+  contentPillars: z.array(z.string().trim().min(1).max(60)).max(10).default([]),
+  threadId: z.string().trim().min(1).max(120).optional(),
+  preferredProvider: LlmProviderEnum.optional(),
+  promptVersion: z.coerce.number().int().positive().optional(),
+});
+
+export type CalendarPublishSlot = z.infer<typeof CalendarPublishSlotSchema>;
+export type ContentCalendarAgentOutput = z.infer<typeof ContentCalendarAgentOutputSchema>;
+export type ContentCalendarRequestInput = z.infer<typeof ContentCalendarRequestSchema>;

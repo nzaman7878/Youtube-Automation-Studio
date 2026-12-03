@@ -3,6 +3,7 @@ import {
   AuditAction,
   AuditTarget,
   VideoPipelineStatus,
+  type ContentCalendarRequestInput,
   type ExecuteAgentRunInput,
   type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
@@ -107,7 +108,8 @@ export class AgentOrchestratorService {
       agentType === AgentType.IDEA ||
       agentType === AgentType.SCRIPT ||
       agentType === AgentType.SEO ||
-      agentType === AgentType.THUMBNAIL_BRIEF;
+      agentType === AgentType.THUMBNAIL_BRIEF ||
+      agentType === AgentType.CONTENT_CALENDAR;
 
     if (!needsChannelEnrichment) {
       return rawInput;
@@ -155,6 +157,25 @@ export class AgentOrchestratorService {
         if (enriched['videoDescription'] === undefined && video.metadata?.description) {
           enriched['videoDescription'] = video.metadata.description;
         }
+      }
+    }
+
+    if (
+      agentType === AgentType.CONTENT_CALENDAR &&
+      enriched['blockedDates'] === undefined &&
+      this.videos
+    ) {
+      const scheduled = await this.videos.listScheduledByWorkspace(workspaceId, {
+        channelId,
+        page: 1,
+        limit: 25,
+      });
+      const blockedDates = scheduled.data
+        .map((v) => v.metadata?.scheduledPublishTime)
+        .filter((d): d is Date => d instanceof Date && Number.isFinite(d.getTime()))
+        .map((d) => d.toISOString().slice(0, 10));
+      if (blockedDates.length > 0) {
+        enriched['blockedDates'] = Array.from(new Set(blockedDates));
       }
     }
 
@@ -652,6 +673,65 @@ export class AgentOrchestratorService {
           primaryKeyword: resolvedKeyword,
           brandColors: input.brandColors,
           avoidClutter: input.avoidClutter,
+        },
+      },
+      auditContext,
+    );
+  }
+
+  public async runContentCalendar(
+    workspaceId: string,
+    input: ContentCalendarRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedAgentRun> {
+    let resolvedChannelId = input.channelId;
+    const backlogTitles = [...input.backlogTitles];
+
+    if (input.ideaRunId) {
+      const ideaRun = await this.runRepo.findByIdInWorkspace(workspaceId, input.ideaRunId);
+      if (!ideaRun) {
+        throw new NotFoundError('Referenced idea run not found in workspace');
+      }
+      if (!resolvedChannelId && ideaRun.channelId) {
+        resolvedChannelId = ideaRun.channelId;
+      }
+      if (ideaRun.output && typeof ideaRun.output === 'object') {
+        const out = ideaRun.output as Record<string, unknown>;
+        const candidates = Array.isArray(out['candidates'])
+          ? (out['candidates'] as Array<Record<string, unknown>>)
+          : [];
+        for (const c of candidates) {
+          const titleHook = typeof c?.['titleHook'] === 'string' ? c['titleHook'].trim() : '';
+          if (titleHook && !backlogTitles.includes(titleHook)) {
+            backlogTitles.push(titleHook);
+          }
+        }
+      }
+    }
+
+    const startDate =
+      input.startDate ??
+      new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    return this.executeRun(
+      workspaceId,
+      {
+        channelId: resolvedChannelId,
+        agentType: AgentType.CONTENT_CALENDAR,
+        stage: VideoPipelineStatus.SCHEDULED,
+        threadId: input.threadId,
+        preferredProvider: input.preferredProvider,
+        promptVersion: input.promptVersion,
+        input: {
+          startDate,
+          horizonDays: input.horizonDays,
+          cadence: input.cadence,
+          preferredPublishDays: input.preferredPublishDays,
+          preferredPublishHourUtc: input.preferredPublishHourUtc,
+          minSpacingDays: input.minSpacingDays,
+          timezone: input.timezone,
+          backlogTitles: backlogTitles.slice(0, 25),
+          contentPillars: input.contentPillars,
         },
       },
       auditContext,

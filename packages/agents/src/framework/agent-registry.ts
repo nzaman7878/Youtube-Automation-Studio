@@ -1,4 +1,5 @@
 import { AgentType } from '@yt-studio/shared';
+import { CONTENT_CALENDAR_AGENT_DEFINITION } from '../agents/content-calendar.agent.js';
 import { IDEA_AGENT_DEFINITION } from '../agents/idea.agent.js';
 import { RESEARCH_AGENT_DEFINITION } from '../agents/research.agent.js';
 import { SCRIPT_AGENT_DEFINITION } from '../agents/script.agent.js';
@@ -18,6 +19,7 @@ export const BUILTIN_AGENT_DEFINITIONS: readonly AgentGraphDefinition[] = [
   SCRIPT_AGENT_DEFINITION,
   SEO_AGENT_DEFINITION,
   THUMBNAIL_BRIEF_AGENT_DEFINITION,
+  CONTENT_CALENDAR_AGENT_DEFINITION,
   {
     agentType: AgentType.MODERATION,
     name: 'Comment Moderation Agent',

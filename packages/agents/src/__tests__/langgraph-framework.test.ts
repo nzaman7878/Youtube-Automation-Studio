@@ -9,9 +9,9 @@ import {
 } from '../index.js';
 
 describe('Phase 51: Agent framework (LangGraph) setup (@yt-studio/agents)', () => {
-  it('registers builtin LangGraph workflows for all 7 AgentTypes', () => {
+  it('registers builtin LangGraph workflows for all AgentTypes', () => {
     const defs = defaultAgentRegistry.listDefinitions();
-    expect(defs).toHaveLength(7);
+    expect(defs).toHaveLength(Object.values(AgentType).length);
     expect(new Set(defs.map((d) => d.agentType))).toEqual(
       new Set(Object.values(AgentType)),
     );

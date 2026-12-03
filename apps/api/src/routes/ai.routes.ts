@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import {
   ActivatePromptVersionRequestSchema,
   AiUsageSummaryQuerySchema,
+  ContentCalendarRequestSchema,
   CreatePromptTemplateRequestSchema,
   CreatePromptVersionRequestSchema,
   ExecuteAgentRunRequestSchema,
@@ -219,6 +220,15 @@ export function createAiRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(ThumbnailBriefRequestSchema),
     agentCtrl.runThumbnailBrief,
+  );
+
+  router.post(
+    '/calendar',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(ContentCalendarRequestSchema),
+    agentCtrl.runContentCalendar,
   );
 
   return router;

@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { LlmProviderEnum, type LlmProvider } from '../config/env.schema.js';
+import {
+  CommentCategorySchema,
+  ModerationStatus,
+  ModerationStatusSchema,
+} from './comment.schema.js';
 import { VideoPipelineStatusSchema } from './video.schema.js';
 
 export enum AgentType {
@@ -667,3 +672,50 @@ export const ContentCalendarRequestSchema = z.object({
 export type CalendarPublishSlot = z.infer<typeof CalendarPublishSlotSchema>;
 export type ContentCalendarAgentOutput = z.infer<typeof ContentCalendarAgentOutputSchema>;
 export type ContentCalendarRequestInput = z.infer<typeof ContentCalendarRequestSchema>;
+
+export const ModerationActionEnum = z.enum([
+  'REPLY',
+  'APPROVE',
+  'HOLD_FOR_REVIEW',
+  'HIDE',
+  'REJECT_SPAM',
+]);
+export type ModerationAction = z.infer<typeof ModerationActionEnum>;
+
+export const ModerationAgentOutputSchema = z.object({
+  category: CommentCategorySchema,
+  confidence: z.number().min(0).max(1),
+  sentimentScore: z.number().min(-1).max(1).default(0),
+  suggestedAction: ModerationActionEnum,
+  moderationStatus: ModerationStatusSchema.default(ModerationStatus.PENDING_APPROVAL),
+  requiresHumanReview: z.boolean().default(true),
+  riskFlags: z.array(z.string().trim().min(1).max(80)).default([]),
+  reasoning: z.string().trim().max(500).optional(),
+  draftReply: z.string().trim().max(500).optional(),
+});
+
+export const ModerationAgentRequestSchema = z
+  .object({
+    workspaceId: z.string().trim().min(1).optional(),
+    channelId: z.string().trim().min(1).optional(),
+    videoId: z.string().trim().min(1).optional(),
+    videoTitle: z.string().trim().min(1).max(200).optional(),
+    authorName: z.string().trim().min(1).max(120).optional(),
+    commentText: z
+      .string()
+      .trim()
+      .min(1, 'commentText is required')
+      .max(5000),
+    brandVoice: z.string().trim().max(300).optional(),
+    autoRejectSpamThreshold: z.coerce.number().min(0.5).max(1).default(0.85),
+    threadId: z.string().trim().min(1).max(120).optional(),
+    preferredProvider: LlmProviderEnum.optional(),
+    promptVersion: z.coerce.number().int().positive().optional(),
+  })
+  .refine((data) => Boolean(data.videoTitle || data.videoId), {
+    message: 'Either videoTitle or videoId must be provided',
+    path: ['videoTitle'],
+  });
+
+export type ModerationAgentOutput = z.infer<typeof ModerationAgentOutputSchema>;
+export type ModerationAgentRequestInput = z.infer<typeof ModerationAgentRequestSchema>;

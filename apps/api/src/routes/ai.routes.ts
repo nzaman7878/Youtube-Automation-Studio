@@ -10,6 +10,7 @@ import {
   ListAgentRunsQuerySchema,
   ListAiAuditsQuerySchema,
   ListPromptTemplatesQuerySchema,
+  ModerationAgentRequestSchema,
   Permission,
   RenderPromptRequestSchema,
   ResearchAgentRequestSchema,
@@ -229,6 +230,15 @@ export function createAiRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(ContentCalendarRequestSchema),
     agentCtrl.runContentCalendar,
+  );
+
+  router.post(
+    '/moderation',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.COMMENT_MODERATE),
+    validateBody(ModerationAgentRequestSchema),
+    agentCtrl.runModeration,
   );
 
   return router;

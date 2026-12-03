@@ -7,6 +7,7 @@ import {
   type ExecuteAgentRunInput,
   type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
+  type ModerationAgentRequestInput,
   type ResearchAgentRequestInput,
   type ScriptAgentRequestInput,
   type SeoAgentRequestInput,
@@ -109,7 +110,8 @@ export class AgentOrchestratorService {
       agentType === AgentType.SCRIPT ||
       agentType === AgentType.SEO ||
       agentType === AgentType.THUMBNAIL_BRIEF ||
-      agentType === AgentType.CONTENT_CALENDAR;
+      agentType === AgentType.CONTENT_CALENDAR ||
+      agentType === AgentType.MODERATION;
 
     if (!needsChannelEnrichment) {
       return rawInput;
@@ -145,7 +147,8 @@ export class AgentOrchestratorService {
     if (
       (agentType === AgentType.SCRIPT ||
         agentType === AgentType.SEO ||
-        agentType === AgentType.THUMBNAIL_BRIEF) &&
+        agentType === AgentType.THUMBNAIL_BRIEF ||
+        agentType === AgentType.MODERATION) &&
       videoId &&
       this.videos
     ) {
@@ -732,6 +735,48 @@ export class AgentOrchestratorService {
           timezone: input.timezone,
           backlogTitles: backlogTitles.slice(0, 25),
           contentPillars: input.contentPillars,
+        },
+      },
+      auditContext,
+    );
+  }
+
+  public async runModeration(
+    workspaceId: string,
+    input: ModerationAgentRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedAgentRun> {
+    let resolvedChannelId = input.channelId;
+    let resolvedVideoTitle = input.videoTitle;
+
+    if (input.videoId && this.videos) {
+      const video = await this.videos.findByIdInWorkspace(workspaceId, input.videoId);
+      if (!video) {
+        throw new NotFoundError('Referenced video not found in workspace');
+      }
+      if (!resolvedChannelId && video.channelId) {
+        resolvedChannelId = video.channelId;
+      }
+      if (!resolvedVideoTitle && video.metadata?.title) {
+        resolvedVideoTitle = video.metadata.title;
+      }
+    }
+
+    return this.executeRun(
+      workspaceId,
+      {
+        channelId: resolvedChannelId,
+        videoId: input.videoId,
+        agentType: AgentType.MODERATION,
+        threadId: input.threadId,
+        preferredProvider: input.preferredProvider,
+        promptVersion: input.promptVersion,
+        input: {
+          videoTitle: resolvedVideoTitle,
+          authorName: input.authorName,
+          commentText: input.commentText,
+          brandVoice: input.brandVoice,
+          autoRejectSpamThreshold: input.autoRejectSpamThreshold,
         },
       },
       auditContext,

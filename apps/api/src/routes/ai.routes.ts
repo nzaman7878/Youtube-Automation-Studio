@@ -12,6 +12,7 @@ import {
   Permission,
   RenderPromptRequestSchema,
   ResearchAgentRequestSchema,
+  ScriptAgentRequestSchema,
   SeedPromptsRequestSchema,
 } from '@yt-studio/shared';
 import { AgentController, agentController } from '../controllers/agent.controller.js';
@@ -189,6 +190,15 @@ export function createAiRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(IdeaAgentRequestSchema),
     agentCtrl.runIdeas,
+  );
+
+  router.post(
+    '/scripts',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(ScriptAgentRequestSchema),
+    agentCtrl.runScript,
   );
 
   return router;

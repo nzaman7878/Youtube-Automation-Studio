@@ -369,3 +369,91 @@ export const IdeaAgentRequestSchema = z.object({
 export type IdeaCandidate = z.infer<typeof IdeaCandidateSchema>;
 export type IdeaAgentOutput = z.infer<typeof IdeaAgentOutputSchema>;
 export type IdeaAgentRequestInput = z.infer<typeof IdeaAgentRequestSchema>;
+
+export const ScriptCtaTypeEnum = z.enum([
+  'SUBSCRIBE',
+  'COMMENT',
+  'LEAD_MAGNET',
+  'NEXT_VIDEO',
+  'PRODUCT',
+  'CUSTOM',
+]);
+export type ScriptCtaType = z.infer<typeof ScriptCtaTypeEnum>;
+
+export const ScriptHookSchema = z.object({
+  openingLine: z.string().trim().min(5).max(800),
+  visualDirection: z.string().trim().max(400).optional(),
+  curiosityLoop: z.string().trim().max(400).optional(),
+  estimatedSeconds: z.number().min(3).max(120).default(15),
+});
+
+export const ScriptSectionSchema = z.object({
+  heading: z.string().trim().min(2).max(160),
+  timestampStart: z.string().trim().max(24).optional(),
+  estimatedSeconds: z.number().min(5).max(3600).optional(),
+  spokenScript: z.string().trim().min(10).max(12000),
+  retentionAnchor: z.string().trim().max(400).optional(),
+  visualCue: z.string().trim().max(400).optional(),
+});
+
+export const ScriptBRollCueSchema = z.object({
+  sectionHeading: z.string().trim().max(160).optional(),
+  cue: z.string().trim().min(2).max(400),
+  timingNote: z.string().trim().max(80).optional(),
+});
+
+export const ScriptClosingCtaSchema = z.object({
+  ctaType: ScriptCtaTypeEnum.default('NEXT_VIDEO'),
+  spokenLine: z.string().trim().min(5).max(1000),
+  endScreenAction: z.string().trim().max(400).optional(),
+});
+
+export const ScriptAgentOutputSchema = z.object({
+  videoTitle: z.string().trim().min(1).max(200),
+  hook: ScriptHookSchema,
+  sections: z.array(ScriptSectionSchema).min(1),
+  bRollCues: z.array(ScriptBRollCueSchema).default([]),
+  closingCta: ScriptClosingCtaSchema,
+  estimatedWordCount: z.number().int().nonnegative(),
+  estimatedDurationSeconds: z.number().int().nonnegative(),
+  pacingNotes: z.string().trim().max(500).optional(),
+});
+
+export const ScriptAgentRequestSchema = z
+  .object({
+    workspaceId: z.string().trim().min(1).optional(),
+    channelId: z.string().trim().min(1).optional(),
+    videoId: z.string().trim().min(1).optional(),
+    ideaRunId: z.string().trim().min(1).optional(),
+    videoTitle: z.string().trim().min(2, 'videoTitle must be at least 2 characters').max(200).optional(),
+    outline: z
+      .union([
+        z.string().trim().min(2).max(4000),
+        z.array(z.string().trim().min(1).max(400)).min(1).max(20),
+      ])
+      .optional(),
+    brandVoice: z.string().trim().max(300).optional(),
+    targetMinutes: z.coerce.number().min(0.5).max(120).default(8),
+    wordsPerMinute: z.coerce.number().int().min(80).max(240).default(150),
+    targetAudience: z.string().trim().max(200).optional(),
+    ctaGoal: z.string().trim().max(300).optional(),
+    preferredCtaType: ScriptCtaTypeEnum.optional(),
+    ideaContext: z.string().trim().max(2000).optional(),
+    threadId: z.string().trim().min(1).max(120).optional(),
+    preferredProvider: LlmProviderEnum.optional(),
+    promptVersion: z.coerce.number().int().positive().optional(),
+  })
+  .refine(
+    (data) => Boolean(data.videoTitle || data.videoId || data.ideaRunId),
+    {
+      message: 'Either videoTitle, videoId, or ideaRunId must be provided',
+      path: ['videoTitle'],
+    },
+  );
+
+export type ScriptHook = z.infer<typeof ScriptHookSchema>;
+export type ScriptSection = z.infer<typeof ScriptSectionSchema>;
+export type ScriptBRollCue = z.infer<typeof ScriptBRollCueSchema>;
+export type ScriptClosingCta = z.infer<typeof ScriptClosingCtaSchema>;
+export type ScriptAgentOutput = z.infer<typeof ScriptAgentOutputSchema>;
+export type ScriptAgentRequestInput = z.infer<typeof ScriptAgentRequestSchema>;

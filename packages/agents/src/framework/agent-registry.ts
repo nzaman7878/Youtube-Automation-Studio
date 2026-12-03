@@ -5,6 +5,7 @@ import {
 } from '@yt-studio/shared';
 import { IDEA_AGENT_DEFINITION } from '../agents/idea.agent.js';
 import { RESEARCH_AGENT_DEFINITION } from '../agents/research.agent.js';
+import { SCRIPT_AGENT_DEFINITION } from '../agents/script.agent.js';
 import {
   executeAgentWorkflow,
   type AgentGraphDefinition,
@@ -16,13 +17,7 @@ import {
 export const BUILTIN_AGENT_DEFINITIONS: readonly AgentGraphDefinition[] = [
   RESEARCH_AGENT_DEFINITION,
   IDEA_AGENT_DEFINITION,
-  {
-    agentType: AgentType.SCRIPT,
-    name: 'Script Agent',
-    description: 'Drafts retention-engineered scripts with hook, structured body sections, and CTA.',
-    promptKey: 'script.hook_structure_cta',
-    defaultStage: VideoPipelineStatus.SCRIPTING,
-  },
+  SCRIPT_AGENT_DEFINITION,
   {
     agentType: AgentType.SEO,
     name: 'SEO Agent',

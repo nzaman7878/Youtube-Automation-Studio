@@ -7,6 +7,7 @@ import {
   type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
   type ResearchAgentRequestInput,
+  type ScriptAgentRequestInput,
 } from '@yt-studio/shared';
 import {
   AgentRegistry,
@@ -96,24 +97,32 @@ export class AgentOrchestratorService {
     workspaceId: string,
     agentType: AgentType,
     channelId: string | undefined,
+    videoId: string | undefined,
     rawInput: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    if (
-      (agentType !== AgentType.RESEARCH && agentType !== AgentType.IDEA) ||
-      !channelId
-    ) {
+    const needsChannelEnrichment =
+      agentType === AgentType.RESEARCH ||
+      agentType === AgentType.IDEA ||
+      agentType === AgentType.SCRIPT;
+
+    if (!needsChannelEnrichment) {
       return rawInput;
     }
 
     const enriched: Record<string, unknown> = { ...rawInput };
-    if (enriched['channelName'] === undefined && this.channels) {
+    if (channelId && enriched['channelName'] === undefined && this.channels) {
       const channel = await this.channels.findByIdInWorkspace(workspaceId, channelId);
       if (channel?.metadata?.title) {
         enriched['channelName'] = channel.metadata.title;
       }
     }
 
-    if (enriched['recentVideoTitles'] === undefined && this.videos) {
+    if (
+      channelId &&
+      (agentType === AgentType.RESEARCH || agentType === AgentType.IDEA) &&
+      enriched['recentVideoTitles'] === undefined &&
+      this.videos
+    ) {
       const page = await this.videos.listByWorkspace(workspaceId, {
         channelId,
         page: 1,
@@ -124,6 +133,18 @@ export class AgentOrchestratorService {
         .filter((t): t is string => typeof t === 'string' && t.trim().length > 0);
       if (titles.length > 0) {
         enriched['recentVideoTitles'] = titles;
+      }
+    }
+
+    if (agentType === AgentType.SCRIPT && videoId && this.videos) {
+      const video = await this.videos.findByIdInWorkspace(workspaceId, videoId);
+      if (video) {
+        if (enriched['videoTitle'] === undefined && video.metadata?.title) {
+          enriched['videoTitle'] = video.metadata.title;
+        }
+        if (enriched['videoDescription'] === undefined && video.metadata?.description) {
+          enriched['videoDescription'] = video.metadata.description;
+        }
       }
     }
 
@@ -157,6 +178,7 @@ export class AgentOrchestratorService {
       workspaceId,
       input.agentType,
       input.channelId,
+      input.videoId,
       input.input ?? {},
     );
 
@@ -301,6 +323,107 @@ export class AgentOrchestratorService {
           preferredFormat: input.preferredFormat,
           count: input.count,
           researchContext,
+        },
+      },
+      auditContext,
+    );
+  }
+
+  public async runScript(
+    workspaceId: string,
+    input: ScriptAgentRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedAgentRun> {
+    let resolvedTitle = input.videoTitle;
+    let resolvedOutline = input.outline;
+    let resolvedIdeaContext = input.ideaContext;
+    let resolvedChannelId = input.channelId;
+
+    if (input.ideaRunId) {
+      const ideaRun = await this.runRepo.findByIdInWorkspace(
+        workspaceId,
+        input.ideaRunId,
+      );
+      if (!ideaRun) {
+        throw new NotFoundError('Referenced idea run not found in workspace');
+      }
+      if (!resolvedChannelId && ideaRun.channelId) {
+        resolvedChannelId = ideaRun.channelId;
+      }
+      if (ideaRun.output && typeof ideaRun.output === 'object') {
+        const out = ideaRun.output as Record<string, unknown>;
+        const topPickTitle =
+          typeof out['topPickTitle'] === 'string' ? out['topPickTitle'].trim() : undefined;
+        const candidates = Array.isArray(out['candidates'])
+          ? (out['candidates'] as Array<Record<string, unknown>>)
+          : [];
+        const selectedCandidate =
+          (topPickTitle
+            ? candidates.find((c) => c?.['titleHook'] === topPickTitle)
+            : undefined) ?? candidates[0];
+
+        if (!resolvedTitle) {
+          resolvedTitle =
+            (selectedCandidate && typeof selectedCandidate['titleHook'] === 'string'
+              ? selectedCandidate['titleHook']
+              : undefined) ?? topPickTitle;
+        }
+
+        if (selectedCandidate) {
+          const premise =
+            typeof selectedCandidate['premise'] === 'string'
+              ? selectedCandidate['premise'].trim()
+              : '';
+          const rationale =
+            typeof selectedCandidate['rationale'] === 'string'
+              ? selectedCandidate['rationale'].trim()
+              : '';
+          const derivedIdea = [premise, rationale].filter(Boolean).join(' — ');
+          if (derivedIdea) {
+            resolvedIdeaContext = resolvedIdeaContext
+              ? `${resolvedIdeaContext} | ${derivedIdea}`
+              : derivedIdea;
+          }
+          if (!resolvedOutline && premise) {
+            resolvedOutline = premise;
+          }
+        }
+      }
+    }
+
+    if (input.videoId && this.videos) {
+      const video = await this.videos.findByIdInWorkspace(workspaceId, input.videoId);
+      if (!video) {
+        throw new NotFoundError('Referenced video not found in workspace');
+      }
+      if (!resolvedChannelId && video.channelId) {
+        resolvedChannelId = video.channelId;
+      }
+      if (!resolvedTitle && video.metadata?.title) {
+        resolvedTitle = video.metadata.title;
+      }
+    }
+
+    return this.executeRun(
+      workspaceId,
+      {
+        channelId: resolvedChannelId,
+        videoId: input.videoId,
+        agentType: AgentType.SCRIPT,
+        stage: VideoPipelineStatus.SCRIPTING,
+        threadId: input.threadId,
+        preferredProvider: input.preferredProvider,
+        promptVersion: input.promptVersion,
+        input: {
+          videoTitle: resolvedTitle,
+          outline: resolvedOutline,
+          brandVoice: input.brandVoice,
+          targetMinutes: input.targetMinutes,
+          wordsPerMinute: input.wordsPerMinute,
+          targetAudience: input.targetAudience,
+          ctaGoal: input.ctaGoal,
+          preferredCtaType: input.preferredCtaType,
+          ideaContext: resolvedIdeaContext,
         },
       },
       auditContext,

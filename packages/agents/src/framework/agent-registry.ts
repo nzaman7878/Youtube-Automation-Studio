@@ -2,6 +2,7 @@ import { AgentType } from '@yt-studio/shared';
 import { CONTENT_CALENDAR_AGENT_DEFINITION } from '../agents/content-calendar.agent.js';
 import { IDEA_AGENT_DEFINITION } from '../agents/idea.agent.js';
 import { MODERATION_AGENT_DEFINITION } from '../agents/moderation.agent.js';
+import { REPLY_DRAFT_AGENT_DEFINITION } from '../agents/reply-draft.agent.js';
 import { RESEARCH_AGENT_DEFINITION } from '../agents/research.agent.js';
 import { SCRIPT_AGENT_DEFINITION } from '../agents/script.agent.js';
 import { SEO_AGENT_DEFINITION } from '../agents/seo.agent.js';
@@ -22,6 +23,7 @@ export const BUILTIN_AGENT_DEFINITIONS: readonly AgentGraphDefinition[] = [
   THUMBNAIL_BRIEF_AGENT_DEFINITION,
   CONTENT_CALENDAR_AGENT_DEFINITION,
   MODERATION_AGENT_DEFINITION,
+  REPLY_DRAFT_AGENT_DEFINITION,
   {
     agentType: AgentType.ANALYTICS,
     name: 'Analytics Insight Agent',

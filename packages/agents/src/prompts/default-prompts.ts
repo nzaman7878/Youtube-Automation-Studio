@@ -165,6 +165,27 @@ export const DEFAULT_AGENT_PROMPTS: readonly BuiltinPromptDefinition[] = [
     responseFormat: 'json',
   },
   {
+    key: 'moderation.reply_draft',
+    name: 'Creator Comment Reply Drafting',
+    description: 'Drafts brand-aligned creator reply options (<=500 chars) tailored to viewer sentiment.',
+    agentType: AgentType.REPLY_DRAFTING,
+    version: 1,
+    systemPrompt:
+      'You write authentic, concise YouTube creator replies strictly <= 500 characters per variant. Never endorse spam or abuse. Return valid JSON with recommendedReply and draftVariants.',
+    userPromptTemplate:
+      'Video: "{{videoTitle}}". Author "{{authorName}}" wrote: "{{commentText}}". Context: {{replyContext}}. Return JSON with commentCategory, recommendedReply, draftVariants (up to 3 options with replyText, tone, includesCta, rationale), and safetyNotes.',
+    variables: [
+      { name: 'videoTitle', required: true },
+      { name: 'authorName', required: false, defaultValue: 'Viewer' },
+      { name: 'commentText', required: true },
+      { name: 'replyContext', required: true },
+    ],
+    preferredProvider: 'anthropic',
+    temperature: 0.45,
+    maxTokens: 1000,
+    responseFormat: 'json',
+  },
+  {
     key: 'analytics.insight_summary',
     name: 'Channel Analytics Insights Synthesizer',
     description: 'Turns retention, CTR, and traffic metrics into prioritized action recommendations.',

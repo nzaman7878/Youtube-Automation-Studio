@@ -13,6 +13,7 @@ import {
   ModerationAgentRequestSchema,
   Permission,
   RenderPromptRequestSchema,
+  ReplyDraftRequestSchema,
   ResearchAgentRequestSchema,
   ScriptAgentRequestSchema,
   SeedPromptsRequestSchema,
@@ -239,6 +240,15 @@ export function createAiRouter(
     requirePermission(Permission.COMMENT_MODERATE),
     validateBody(ModerationAgentRequestSchema),
     agentCtrl.runModeration,
+  );
+
+  router.post(
+    '/replies',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.COMMENT_MODERATE),
+    validateBody(ReplyDraftRequestSchema),
+    agentCtrl.runReplyDraft,
   );
 
   return router;

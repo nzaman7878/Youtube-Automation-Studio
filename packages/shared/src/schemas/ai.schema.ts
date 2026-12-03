@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { LlmProviderEnum, type LlmProvider } from '../config/env.schema.js';
 import {
+  CommentCategory,
   CommentCategorySchema,
   ModerationStatus,
   ModerationStatusSchema,
@@ -15,6 +16,7 @@ export enum AgentType {
   THUMBNAIL_BRIEF = 'THUMBNAIL_BRIEF',
   CONTENT_CALENDAR = 'CONTENT_CALENDAR',
   MODERATION = 'MODERATION',
+  REPLY_DRAFTING = 'REPLY_DRAFTING',
   ANALYTICS = 'ANALYTICS',
 }
 
@@ -719,3 +721,65 @@ export const ModerationAgentRequestSchema = z
 
 export type ModerationAgentOutput = z.infer<typeof ModerationAgentOutputSchema>;
 export type ModerationAgentRequestInput = z.infer<typeof ModerationAgentRequestSchema>;
+
+export const ReplyToneEnum = z.enum([
+  'WARM',
+  'CONCISE',
+  'TECHNICAL',
+  'WITTY',
+  'DE_ESCALATE',
+]);
+export type ReplyTone = z.infer<typeof ReplyToneEnum>;
+
+export const ReplyDraftOptionSchema = z.object({
+  replyText: z
+    .string()
+    .trim()
+    .min(2)
+    .max(500, 'YouTube reply text cannot exceed 500 characters'),
+  tone: ReplyToneEnum.default('WARM'),
+  characterCount: z.number().int().min(2).max(500),
+  includesCta: z.boolean().default(false),
+  recommended: z.boolean().default(false),
+  rationale: z.string().trim().max(300).optional(),
+});
+
+export const ReplyDraftAgentOutputSchema = z.object({
+  commentCategory: CommentCategorySchema.default(CommentCategory.QUESTION),
+  recommendedReply: z.string().trim().min(2).max(500),
+  draftVariants: z.array(ReplyDraftOptionSchema).min(1).max(3),
+  moderationStatus: ModerationStatusSchema.default(ModerationStatus.PENDING_APPROVAL),
+  requiresApproval: z.boolean().default(true),
+  safetyNotes: z.array(z.string().trim().max(240)).default([]),
+});
+
+export const ReplyDraftRequestSchema = z
+  .object({
+    workspaceId: z.string().trim().min(1).optional(),
+    channelId: z.string().trim().min(1).optional(),
+    videoId: z.string().trim().min(1).optional(),
+    moderationRunId: z.string().trim().min(1).optional(),
+    videoTitle: z.string().trim().min(1).max(200).optional(),
+    authorName: z.string().trim().min(1).max(120).optional(),
+    commentText: z.string().trim().min(1).max(5000).optional(),
+    commentCategory: CommentCategorySchema.optional(),
+    preferredTone: ReplyToneEnum.default('WARM'),
+    brandVoice: z.string().trim().max(300).optional(),
+    followUpLink: z.string().trim().max(300).optional(),
+    ctaPrompt: z.string().trim().max(240).optional(),
+    threadId: z.string().trim().min(1).max(120).optional(),
+    preferredProvider: LlmProviderEnum.optional(),
+    promptVersion: z.coerce.number().int().positive().optional(),
+  })
+  .refine((data) => Boolean(data.commentText || data.moderationRunId), {
+    message: 'Either commentText or moderationRunId must be provided',
+    path: ['commentText'],
+  })
+  .refine((data) => Boolean(data.videoTitle || data.videoId || data.moderationRunId), {
+    message: 'Either videoTitle, videoId, or moderationRunId must be provided',
+    path: ['videoTitle'],
+  });
+
+export type ReplyDraftOption = z.infer<typeof ReplyDraftOptionSchema>;
+export type ReplyDraftAgentOutput = z.infer<typeof ReplyDraftAgentOutputSchema>;
+export type ReplyDraftRequestInput = z.infer<typeof ReplyDraftRequestSchema>;

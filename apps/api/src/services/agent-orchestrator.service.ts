@@ -8,6 +8,7 @@ import {
   type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
   type ModerationAgentRequestInput,
+  type ReplyDraftRequestInput,
   type ResearchAgentRequestInput,
   type ScriptAgentRequestInput,
   type SeoAgentRequestInput,
@@ -111,7 +112,8 @@ export class AgentOrchestratorService {
       agentType === AgentType.SEO ||
       agentType === AgentType.THUMBNAIL_BRIEF ||
       agentType === AgentType.CONTENT_CALENDAR ||
-      agentType === AgentType.MODERATION;
+      agentType === AgentType.MODERATION ||
+      agentType === AgentType.REPLY_DRAFTING;
 
     if (!needsChannelEnrichment) {
       return rawInput;
@@ -148,7 +150,8 @@ export class AgentOrchestratorService {
       (agentType === AgentType.SCRIPT ||
         agentType === AgentType.SEO ||
         agentType === AgentType.THUMBNAIL_BRIEF ||
-        agentType === AgentType.MODERATION) &&
+        agentType === AgentType.MODERATION ||
+        agentType === AgentType.REPLY_DRAFTING) &&
       videoId &&
       this.videos
     ) {
@@ -777,6 +780,95 @@ export class AgentOrchestratorService {
           commentText: input.commentText,
           brandVoice: input.brandVoice,
           autoRejectSpamThreshold: input.autoRejectSpamThreshold,
+        },
+      },
+      auditContext,
+    );
+  }
+
+  public async runReplyDraft(
+    workspaceId: string,
+    input: ReplyDraftRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedAgentRun> {
+    let resolvedChannelId = input.channelId;
+    let resolvedVideoId = input.videoId;
+    let resolvedVideoTitle = input.videoTitle;
+    let resolvedCommentText = input.commentText;
+    let resolvedAuthorName = input.authorName;
+    let resolvedCategory: string | undefined = input.commentCategory;
+
+    if (input.moderationRunId) {
+      const moderationRun = await this.runRepo.findByIdInWorkspace(
+        workspaceId,
+        input.moderationRunId,
+      );
+      if (!moderationRun) {
+        throw new NotFoundError('Referenced moderation run not found in workspace');
+      }
+      if (!resolvedChannelId && moderationRun.channelId) {
+        resolvedChannelId = moderationRun.channelId;
+      }
+      if (!resolvedVideoId && moderationRun.videoId) {
+        resolvedVideoId = moderationRun.videoId;
+      }
+
+      if (moderationRun.input && typeof moderationRun.input === 'object') {
+        const modIn = moderationRun.input as Record<string, unknown>;
+        if (!resolvedCommentText && typeof modIn['commentText'] === 'string') {
+          resolvedCommentText = modIn['commentText'].trim();
+        }
+        if (!resolvedAuthorName && typeof modIn['authorName'] === 'string') {
+          resolvedAuthorName = modIn['authorName'].trim();
+        }
+        if (!resolvedVideoTitle && typeof modIn['videoTitle'] === 'string') {
+          resolvedVideoTitle = modIn['videoTitle'].trim();
+        }
+      }
+
+      if (
+        !resolvedCategory &&
+        moderationRun.output &&
+        typeof moderationRun.output === 'object'
+      ) {
+        const outCat = (moderationRun.output as Record<string, unknown>)['category'];
+        if (typeof outCat === 'string' && outCat.trim()) {
+          resolvedCategory = outCat.trim();
+        }
+      }
+    }
+
+    if (input.videoId && this.videos) {
+      const video = await this.videos.findByIdInWorkspace(workspaceId, input.videoId);
+      if (!video) {
+        throw new NotFoundError('Referenced video not found in workspace');
+      }
+      if (!resolvedChannelId && video.channelId) {
+        resolvedChannelId = video.channelId;
+      }
+      if (!resolvedVideoTitle && video.metadata?.title) {
+        resolvedVideoTitle = video.metadata.title;
+      }
+    }
+
+    return this.executeRun(
+      workspaceId,
+      {
+        channelId: resolvedChannelId,
+        videoId: resolvedVideoId,
+        agentType: AgentType.REPLY_DRAFTING,
+        threadId: input.threadId,
+        preferredProvider: input.preferredProvider,
+        promptVersion: input.promptVersion,
+        input: {
+          videoTitle: resolvedVideoTitle,
+          authorName: resolvedAuthorName,
+          commentText: resolvedCommentText,
+          commentCategory: resolvedCategory,
+          preferredTone: input.preferredTone,
+          brandVoice: input.brandVoice,
+          followUpLink: input.followUpLink,
+          ctaPrompt: input.ctaPrompt,
         },
       },
       auditContext,

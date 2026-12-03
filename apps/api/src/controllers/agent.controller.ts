@@ -5,6 +5,7 @@ import {
   type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
   type ModerationAgentRequestInput,
+  type ReplyDraftRequestInput,
   type ResearchAgentRequestInput,
   type ScriptAgentRequestInput,
   type SeoAgentRequestInput,
@@ -188,6 +189,23 @@ export class AgentController {
       const run = await this.service.runModeration(
         getWorkspaceContextId(req),
         req.body as ModerationAgentRequestInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, { run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public runReplyDraft = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const run = await this.service.runReplyDraft(
+        getWorkspaceContextId(req),
+        req.body as ReplyDraftRequestInput,
         getAuditContext(req),
       );
       sendCreated(res, { run });

@@ -38,3 +38,4 @@ export * from './agents/seo.agent.js';
 export * from './agents/thumbnail-brief.agent.js';
 export * from './agents/content-calendar.agent.js';
 export * from './agents/moderation.agent.js';
+export * from './agents/reply-draft.agent.js';

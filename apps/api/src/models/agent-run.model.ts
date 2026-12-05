@@ -3,10 +3,14 @@ import {
   AgentRunStatusEnum,
   AgentType,
   ApprovalGateStatusEnum,
+  GuardrailCategoryEnum,
+  GuardrailSeverityEnum,
   VideoPipelineStatus,
   type AgentRunStatus,
   type AgentStepTrace,
   type ApprovalReviewMetadata,
+  type GuardrailEvaluationResult,
+  type GuardrailViolation,
   type TokenUsage,
 } from '@yt-studio/shared';
 import { toJSONPlugin } from '../database/plugins/toJSON.plugin.js';
@@ -33,6 +37,7 @@ export interface IAgentRunDocument extends Document, SoftDeleteDocument {
   durationMs: number;
   errorMessage?: string;
   approval?: ApprovalReviewMetadata;
+  guardrails?: GuardrailEvaluationResult;
   createdByUserId?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -78,6 +83,35 @@ const AgentRunTokenUsageSubSchema = new Schema<TokenUsage>(
   { _id: false },
 );
 
+const AgentRunGuardrailViolationSubSchema = new Schema<GuardrailViolation>(
+  {
+    ruleId: { type: String, required: true },
+    category: { type: String, enum: GuardrailCategoryEnum.options, required: true },
+    severity: { type: String, enum: GuardrailSeverityEnum.options, required: true },
+    stage: { type: String, enum: ['INPUT', 'OUTPUT', 'MANUAL'], required: true },
+    message: { type: String, required: true, maxlength: 400 },
+    matchedSnippet: { type: String, maxlength: 120 },
+    remediationHint: { type: String, maxlength: 300 },
+  },
+  { _id: false },
+);
+
+const AgentRunGuardrailSubSchema = new Schema<GuardrailEvaluationResult>(
+  {
+    passed: { type: Boolean, required: true },
+    blocked: { type: Boolean, required: true },
+    highestSeverity: {
+      type: String,
+      enum: ['NONE', 'INFO', 'WARN', 'BLOCK'],
+      required: true,
+    },
+    sanitizedText: { type: String },
+    violations: { type: [AgentRunGuardrailViolationSubSchema], default: [] },
+    checkedAt: { type: Date },
+  },
+  { _id: false },
+);
+
 const AgentRunSchema = new Schema<IAgentRunDocument>(
   {
     workspaceId: { type: String, required: true, index: true },
@@ -108,6 +142,7 @@ const AgentRunSchema = new Schema<IAgentRunDocument>(
     durationMs: { type: Number, required: true, min: 0, default: 0 },
     errorMessage: { type: String },
     approval: { type: AgentRunApprovalSubSchema },
+    guardrails: { type: AgentRunGuardrailSubSchema },
     createdByUserId: { type: String },
   },
   {

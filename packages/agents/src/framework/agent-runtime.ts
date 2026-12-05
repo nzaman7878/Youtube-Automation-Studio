@@ -5,6 +5,7 @@ import {
   VideoPipelineStatus,
   type AgentRunStatus,
   type AgentStepTrace,
+  type GuardrailEvaluationResult,
   type LlmProvider,
   type PromptVariableValues,
   type TokenUsage,
@@ -21,6 +22,11 @@ import {
   type RenderedPromptPayload,
 } from '../prompts/prompt-registry.js';
 import { tryParseStructuredJson } from '../providers/http-helpers.js';
+import {
+  evaluateInputGuardrails,
+  evaluateOutputGuardrails,
+  mergeGuardrailEvaluations,
+} from '../guardrails/safety-guardrails.js';
 import {
   BaseAgentGraphStateAnnotation,
   type BaseAgentGraphState,
@@ -116,7 +122,29 @@ export interface AgentWorkflowExecutionResult {
   tokenUsage: TokenUsage;
   costUsd: number;
   durationMs: number;
+  guardrails?: GuardrailEvaluationResult;
   errorMessage?: string;
+}
+
+function extractForbiddenPhrasesFromInput(input: Record<string, unknown>): string[] {
+  const raw = input['brandForbiddenPhrases'] ?? input['forbiddenPhrases'];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw
+    .filter((entry): entry is string => typeof entry === 'string')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+function formatBlockingGuardrailMessage(
+  prefix: string,
+  result: GuardrailEvaluationResult,
+): string {
+  const blocking = result.violations.filter((v) => v.severity === 'BLOCK');
+  const rules = blocking.map((v) => v.ruleId).join(', ') || 'safety_policy';
+  const detail = blocking[0]?.message ?? 'Policy guardrail violation detected.';
+  return `${prefix} (${rules}): ${detail}`;
 }
 
 function coercePromptVariables(input: Record<string, unknown>): PromptVariableValues {
@@ -149,6 +177,31 @@ export function compileAgentStateGraph(
   ): Promise<BaseAgentGraphUpdate> => {
     const startedAt = nowProvider();
     try {
+      const inputGuard = evaluateInputGuardrails({
+        input: state.input,
+        agentType: definition.agentType,
+        stage: 'INPUT',
+      });
+
+      if (inputGuard.blocked) {
+        const finishedAt = nowProvider();
+        const reason = formatBlockingGuardrailMessage('Input blocked by safety guardrails', inputGuard);
+        return {
+          guardrails: inputGuard,
+          errorMessage: reason,
+          stepTraces: [
+            {
+              node: 'guardrail_input',
+              status: 'FAILED',
+              startedAt,
+              finishedAt,
+              durationMs: Math.max(0, finishedAt.getTime() - startedAt.getTime()),
+              error: reason.slice(0, 500),
+            },
+          ],
+        };
+      }
+
       const vars = definition.mapInputToPromptVariables
         ? definition.mapInputToPromptVariables(state.input, state)
         : coercePromptVariables(state.input);
@@ -173,6 +226,7 @@ export function compileAgentStateGraph(
 
       const finishedAt = nowProvider();
       return {
+        guardrails: inputGuard,
         renderedPrompt: finalRendered,
         stepTraces: [
           {
@@ -296,10 +350,42 @@ export function compileAgentStateGraph(
       : candidate;
 
     if (!definition.outputSchema) {
+      const validatedPayload = normalized ?? { text: state.rawOutput };
+      const outputGuard = evaluateOutputGuardrails({
+        payload: validatedPayload,
+        agentType: definition.agentType,
+        forbiddenPhrases: extractForbiddenPhrasesFromInput(state.input),
+        strictBrandSafety: state.input['strictBrandSafety'] === true,
+        stage: 'OUTPUT',
+      });
+      const mergedGuard = mergeGuardrailEvaluations([state.guardrails, outputGuard]);
       const finishedAt = nowProvider();
+      if (outputGuard.blocked) {
+        const reason = formatBlockingGuardrailMessage(
+          'Output blocked by safety guardrails',
+          outputGuard,
+        );
+        return {
+          validationError: undefined,
+          errorMessage: reason,
+          guardrails: mergedGuard,
+          stepTraces: [
+            {
+              node: 'guardrail_output',
+              status: 'FAILED',
+              startedAt,
+              finishedAt,
+              durationMs: Math.max(0, finishedAt.getTime() - startedAt.getTime()),
+              error: reason.slice(0, 500),
+            },
+          ],
+        };
+      }
+
       return {
         validationError: undefined,
-        structuredOutput: normalized ?? { text: state.rawOutput },
+        structuredOutput: validatedPayload,
+        guardrails: mergedGuard,
         stepTraces: [
           {
             node: 'validate_output',
@@ -333,8 +419,8 @@ export function compileAgentStateGraph(
     }
 
     const parsed = definition.outputSchema.safeParse(normalized);
-    const finishedAt = nowProvider();
     if (!parsed.success) {
+      const finishedAt = nowProvider();
       const errMsg = parsed.error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('; ');
       return {
         validationError: errMsg,
@@ -352,9 +438,43 @@ export function compileAgentStateGraph(
       };
     }
 
+    const validatedPayload = parsed.data as Record<string, unknown>;
+    const outputGuard = evaluateOutputGuardrails({
+      payload: validatedPayload,
+      agentType: definition.agentType,
+      forbiddenPhrases: extractForbiddenPhrasesFromInput(state.input),
+      strictBrandSafety: state.input['strictBrandSafety'] === true,
+      stage: 'OUTPUT',
+    });
+    const mergedGuard = mergeGuardrailEvaluations([state.guardrails, outputGuard]);
+    const finishedAt = nowProvider();
+
+    if (outputGuard.blocked) {
+      const reason = formatBlockingGuardrailMessage(
+        'Output blocked by safety guardrails',
+        outputGuard,
+      );
+      return {
+        validationError: undefined,
+        errorMessage: reason,
+        guardrails: mergedGuard,
+        stepTraces: [
+          {
+            node: 'guardrail_output',
+            status: 'FAILED',
+            startedAt,
+            finishedAt,
+            durationMs: Math.max(0, finishedAt.getTime() - startedAt.getTime()),
+            error: reason.slice(0, 500),
+          },
+        ],
+      };
+    }
+
     return {
       validationError: undefined,
-      structuredOutput: parsed.data as Record<string, unknown>,
+      structuredOutput: validatedPayload,
+      guardrails: mergedGuard,
       stepTraces: [
         {
           node: 'validate_output',
@@ -362,7 +482,10 @@ export function compileAgentStateGraph(
           startedAt,
           finishedAt,
           durationMs: Math.max(0, finishedAt.getTime() - startedAt.getTime()),
-          outputSummary: 'Output schema validation passed',
+          outputSummary:
+            outputGuard.violations.length > 0
+              ? `Output schema passed (${outputGuard.violations.length} guardrail warning(s))`
+              : 'Output schema validation passed',
         },
       ],
     };
@@ -493,6 +616,7 @@ export async function executeAgentWorkflow(
     },
     costUsd: finalState.costUsd ?? 0,
     durationMs,
+    ...(finalState.guardrails ? { guardrails: finalState.guardrails } : {}),
     ...(terminalError ? { errorMessage: terminalError } : {}),
   };
 }

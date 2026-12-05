@@ -3,6 +3,7 @@ import {
   AgentType,
   VideoPipelineStatus,
   type AgentStepTrace,
+  type GuardrailEvaluationResult,
   type LlmProvider,
   type TokenUsage,
 } from '@yt-studio/shared';
@@ -93,6 +94,10 @@ export const BaseAgentGraphStateAnnotation = Annotation.Root({
     default: () => false,
   }),
   approved: Annotation<boolean | undefined>({
+    reducer: (_prev, next) => next,
+    default: () => undefined,
+  }),
+  guardrails: Annotation<GuardrailEvaluationResult | undefined>({
     reducer: (_prev, next) => next,
     default: () => undefined,
   }),

@@ -3,6 +3,7 @@ import {
   ActivatePromptVersionRequestSchema,
   AiUsageSummaryQuerySchema,
   AnalyticsInsightRequestSchema,
+  CheckGuardrailsRequestSchema,
   ContentCalendarRequestSchema,
   CreateAgentMemoryRequestSchema,
   CreatePromptTemplateRequestSchema,
@@ -287,6 +288,15 @@ export function createAiRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(AnalyticsInsightRequestSchema),
     agentCtrl.runAnalyticsInsight,
+  );
+
+  router.post(
+    '/guardrails/check',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateBody(CheckGuardrailsRequestSchema),
+    agentCtrl.checkGuardrails,
   );
 
   // Channel Brand Voice Profile & Agent Long-Term Memory endpoints

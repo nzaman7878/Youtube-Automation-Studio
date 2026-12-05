@@ -4,8 +4,10 @@ import {
   AuditTarget,
   VideoPipelineStatus,
   type AnalyticsInsightRequestInput,
+  type CheckGuardrailsRequestInput,
   type ContentCalendarRequestInput,
   type ExecuteAgentRunInput,
+  type GuardrailEvaluationResult,
   type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
   type ListPendingApprovalsQueryInput,
@@ -22,6 +24,8 @@ import {
   WorkspaceScopedCheckpointer,
   defaultAgentCheckpointer,
   defaultAgentRegistry,
+  evaluateInputGuardrails,
+  evaluateOutputGuardrails,
   validateAgentEditedOutput,
   type AgentGraphDefinition,
   type PromptResolver,
@@ -234,6 +238,13 @@ export class AgentOrchestratorService {
       if (enriched['memoryContext'] === undefined && memCtx.memoryContext) {
         enriched['memoryContext'] = memCtx.memoryContext;
       }
+      if (
+        enriched['brandForbiddenPhrases'] === undefined &&
+        memCtx.forbiddenPhrases &&
+        memCtx.forbiddenPhrases.length > 0
+      ) {
+        enriched['brandForbiddenPhrases'] = memCtx.forbiddenPhrases;
+      }
     }
 
     return enriched;
@@ -313,6 +324,7 @@ export class AgentOrchestratorService {
         result.status === 'AWAITING_APPROVAL'
           ? { status: 'PENDING', requestedAt: new Date() }
           : undefined,
+      guardrails: result.guardrails,
       createdByUserId: auditContext?.actorUserId,
     });
 
@@ -329,6 +341,7 @@ export class AgentOrchestratorService {
         status: saved.status,
         threadId: saved.threadId,
         costUsd: saved.costUsd,
+        guardrailBlocked: result.guardrails?.blocked ?? false,
       },
       metadata: { event: 'AGENT_RUN_EXECUTED' },
     });
@@ -1126,6 +1139,27 @@ export class AgentOrchestratorService {
         nextOutput = validated.data;
       }
 
+      if (input.editedOutput && nextOutput) {
+        const forbiddenPhrases = this.memoryService
+          ? await this.memoryService.getChannelForbiddenPhrases(
+              workspaceId,
+              existing.channelId,
+            )
+          : [];
+        const editGuard = evaluateOutputGuardrails({
+          payload: nextOutput,
+          agentType: existing.agentType,
+          forbiddenPhrases,
+          stage: 'MANUAL',
+        });
+        if (editGuard.blocked) {
+          const firstViolation = editGuard.violations.find((v) => v.severity === 'BLOCK');
+          throw new BadRequestError(
+            `Edited output blocked by safety guardrails: ${firstViolation?.message ?? 'Policy violation'}`,
+          );
+        }
+      }
+
       const approvalMeta = {
         status: 'APPROVED' as const,
         requestedAt: existing.approval?.requestedAt ?? existing.createdAt,
@@ -1294,6 +1328,64 @@ export class AgentOrchestratorService {
       run: serializeRun(updated),
       revisedRun,
     };
+  }
+
+  /**
+   * Evaluates arbitrary input or output text/payloads against deterministic safety,
+   * YouTube policy, secret-redaction, and channel Brand Voice forbidden-phrase guardrails.
+   */
+  public async checkGuardrails(
+    workspaceId: string,
+    input: CheckGuardrailsRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<{ evaluation: GuardrailEvaluationResult }> {
+    const channelPhrases =
+      input.channelId && this.memoryService
+        ? await this.memoryService.getChannelForbiddenPhrases(
+            workspaceId,
+            input.channelId,
+          )
+        : [];
+    const forbiddenPhrases = Array.from(
+      new Set([...(input.forbiddenPhrases ?? []), ...channelPhrases]),
+    );
+
+    const evaluation =
+      input.stage === 'INPUT'
+        ? evaluateInputGuardrails({
+            text: input.text,
+            input: input.payload,
+            agentType: input.agentType as AgentType | undefined,
+            stage: 'INPUT',
+          })
+        : evaluateOutputGuardrails({
+            text: input.text,
+            payload: input.payload,
+            agentType: input.agentType as AgentType | undefined,
+            forbiddenPhrases,
+            strictBrandSafety: input.strictBrandSafety,
+            stage: 'OUTPUT',
+          });
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: evaluation.blocked ? AuditAction.REJECT : AuditAction.CREATE,
+      targetType: AuditTarget.WORKFLOW,
+      targetId: input.channelId ?? workspaceId,
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      metadata: {
+        event: 'AI_GUARDRAILS_CHECKED',
+        stage: input.stage,
+        passed: evaluation.passed,
+        blocked: evaluation.blocked,
+        highestSeverity: evaluation.highestSeverity,
+        violationCount: evaluation.violations.length,
+      },
+    });
+
+    return { evaluation };
   }
 }
 

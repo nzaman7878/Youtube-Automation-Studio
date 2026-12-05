@@ -47,6 +47,7 @@ export interface ResolvedAgentMemoryContext {
   targetAudience?: string;
   brandColors?: string[];
   corePillars?: string[];
+  forbiddenPhrases?: string[];
   memoryContext?: string;
 }
 
@@ -292,8 +293,29 @@ export class AgentMemoryService {
         profile?.corePillars && profile.corePillars.length > 0
           ? profile.corePillars
           : undefined,
+      forbiddenPhrases:
+        profile?.forbiddenPhrases && profile.forbiddenPhrases.length > 0
+          ? profile.forbiddenPhrases
+          : undefined,
       memoryContext: memoryContext || undefined,
     };
+  }
+
+  /**
+   * Returns normalized channel Brand Voice forbidden phrases for guardrail screening.
+   */
+  public async getChannelForbiddenPhrases(
+    workspaceId: string,
+    channelId?: string,
+  ): Promise<string[]> {
+    if (!channelId) {
+      return [];
+    }
+    const profile = await this.brandVoiceRepo.findByChannelInWorkspace(
+      workspaceId,
+      channelId,
+    );
+    return profile?.forbiddenPhrases ? [...profile.forbiddenPhrases] : [];
   }
 
   /**

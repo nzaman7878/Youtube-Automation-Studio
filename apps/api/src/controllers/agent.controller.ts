@@ -1,6 +1,7 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import {
   type AnalyticsInsightRequestInput,
+  type CheckGuardrailsRequestInput,
   type ContentCalendarRequestInput,
   type ExecuteAgentRunInput,
   type IdeaAgentRequestInput,
@@ -299,6 +300,23 @@ export class AgentController {
         getWorkspaceContextId(req),
         getRequiredParam(req, 'runId', 'Run ID'),
         req.body as SubmitAgentApprovalDecisionInput,
+        getAuditContext(req),
+      );
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public checkGuardrails = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.service.checkGuardrails(
+        getWorkspaceContextId(req),
+        req.body as CheckGuardrailsRequestInput,
         getAuditContext(req),
       );
       sendSuccess(res, result);

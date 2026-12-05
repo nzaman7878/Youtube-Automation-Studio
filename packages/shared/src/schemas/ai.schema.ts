@@ -1049,3 +1049,58 @@ export type SubmitAgentApprovalDecisionInput = z.infer<
 export type ListPendingApprovalsQueryInput = z.infer<
   typeof ListPendingApprovalsQuerySchema
 >;
+
+export const GuardrailSeverityEnum = z.enum(['INFO', 'WARN', 'BLOCK']);
+export type GuardrailSeverity = z.infer<typeof GuardrailSeverityEnum>;
+
+export const GuardrailCategoryEnum = z.enum([
+  'PROMPT_INJECTION',
+  'YOUTUBE_POLICY',
+  'PII_OR_SECRET',
+  'HATE_OR_ABUSE',
+  'BRAND_SAFETY',
+  'SPAM_SOLICITATION',
+]);
+export type GuardrailCategory = z.infer<typeof GuardrailCategoryEnum>;
+
+export const GuardrailViolationSchema = z.object({
+  ruleId: z.string().trim().min(1).max(80),
+  category: GuardrailCategoryEnum,
+  severity: GuardrailSeverityEnum,
+  stage: z.enum(['INPUT', 'OUTPUT', 'MANUAL']),
+  message: z.string().trim().min(2).max(400),
+  matchedSnippet: z.string().trim().max(120).optional(),
+  remediationHint: z.string().trim().max(300).optional(),
+});
+
+export const GuardrailEvaluationResultSchema = z.object({
+  passed: z.boolean(),
+  blocked: z.boolean(),
+  highestSeverity: z.enum(['NONE', 'INFO', 'WARN', 'BLOCK']),
+  sanitizedText: z.string().optional(),
+  violations: z.array(GuardrailViolationSchema).default([]),
+  checkedAt: z.date().optional(),
+});
+
+export const CheckGuardrailsRequestSchema = z
+  .object({
+    channelId: z.string().trim().min(1).optional(),
+    agentType: AgentTypeSchema.optional(),
+    stage: z.enum(['INPUT', 'OUTPUT']).default('OUTPUT'),
+    text: z.string().trim().min(1).max(20000).optional(),
+    payload: z.record(z.unknown()).optional(),
+    forbiddenPhrases: z.array(z.string().trim().min(1).max(100)).max(25).default([]),
+    strictBrandSafety: z.boolean().default(false),
+  })
+  .refine(
+    (data) =>
+      Boolean(data.text || (data.payload && Object.keys(data.payload).length > 0)),
+    {
+      message: 'Either text or non-empty payload must be provided',
+      path: ['text'],
+    },
+  );
+
+export type GuardrailViolation = z.infer<typeof GuardrailViolationSchema>;
+export type GuardrailEvaluationResult = z.infer<typeof GuardrailEvaluationResultSchema>;
+export type CheckGuardrailsRequestInput = z.infer<typeof CheckGuardrailsRequestSchema>;

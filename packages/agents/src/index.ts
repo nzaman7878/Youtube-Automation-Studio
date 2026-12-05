@@ -41,3 +41,4 @@ export * from './agents/moderation.agent.js';
 export * from './agents/reply-draft.agent.js';
 export * from './agents/analytics.agent.js';
 export * from './memory/memory-context.js';
+export * from './guardrails/safety-guardrails.js';

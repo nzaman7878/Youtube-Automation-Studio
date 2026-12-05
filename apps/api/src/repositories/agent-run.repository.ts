@@ -5,6 +5,7 @@ import {
   type AgentRunStatus,
   type AgentStepTrace,
   type ApprovalReviewMetadata,
+  type GuardrailEvaluationResult,
   type ListAgentRunsQueryInput,
   type TokenUsage,
 } from '@yt-studio/shared';
@@ -29,6 +30,7 @@ export interface CreateAgentRunRecord {
   durationMs: number;
   errorMessage?: string;
   approval?: ApprovalReviewMetadata;
+  guardrails?: GuardrailEvaluationResult;
   createdByUserId?: string;
 }
 

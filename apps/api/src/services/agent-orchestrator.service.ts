@@ -38,6 +38,10 @@ import {
   videoRepository,
   type IVideoRepository,
 } from '../repositories/video.repository.js';
+import {
+  agentMemoryService,
+  type AgentMemoryService,
+} from './agent-memory.service.js';
 import { auditService, type IAuditService } from './audit.service.js';
 import {
   llmCostTrackingService,
@@ -62,6 +66,7 @@ export class AgentOrchestratorService {
   private readonly runRepo: IAgentRunRepository;
   private readonly channels?: IChannelRepository;
   private readonly videos?: IVideoRepository;
+  private readonly memoryService?: AgentMemoryService;
   private readonly checkpointer: WorkspaceScopedCheckpointer;
   private readonly audit: IAuditService;
 
@@ -72,6 +77,7 @@ export class AgentOrchestratorService {
     runRepo?: IAgentRunRepository;
     channelRepo?: IChannelRepository;
     videoRepo?: IVideoRepository;
+    memoryService?: AgentMemoryService;
     checkpointer?: WorkspaceScopedCheckpointer;
     audit?: IAuditService;
   }) {
@@ -83,6 +89,8 @@ export class AgentOrchestratorService {
       deps?.channelRepo ?? (config.NODE_ENV === 'test' ? undefined : channelRepository);
     this.videos =
       deps?.videoRepo ?? (config.NODE_ENV === 'test' ? undefined : videoRepository);
+    this.memoryService =
+      deps?.memoryService ?? (config.NODE_ENV === 'test' ? undefined : agentMemoryService);
     this.checkpointer = deps?.checkpointer ?? defaultAgentCheckpointer;
     this.audit = deps?.audit ?? auditService;
   }
@@ -188,6 +196,39 @@ export class AgentOrchestratorService {
       }
     }
 
+    if (this.memoryService) {
+      const memCtx = await this.memoryService.resolvePromptMemoryContext({
+        workspaceId,
+        channelId,
+        videoId,
+      });
+      if (enriched['brandVoice'] === undefined && memCtx.brandVoiceSummary) {
+        enriched['brandVoice'] = memCtx.brandVoiceSummary;
+      }
+      if (enriched['targetAudience'] === undefined && memCtx.targetAudience) {
+        enriched['targetAudience'] = memCtx.targetAudience;
+      }
+      if (
+        (enriched['brandColors'] === undefined ||
+          (Array.isArray(enriched['brandColors']) &&
+            enriched['brandColors'].length === 0)) &&
+        memCtx.brandColors
+      ) {
+        enriched['brandColors'] = memCtx.brandColors;
+      }
+      if (
+        (enriched['contentPillars'] === undefined ||
+          (Array.isArray(enriched['contentPillars']) &&
+            enriched['contentPillars'].length === 0)) &&
+        memCtx.corePillars
+      ) {
+        enriched['contentPillars'] = memCtx.corePillars;
+      }
+      if (enriched['memoryContext'] === undefined && memCtx.memoryContext) {
+        enriched['memoryContext'] = memCtx.memoryContext;
+      }
+    }
+
     return enriched;
   }
 
@@ -279,6 +320,17 @@ export class AgentOrchestratorService {
       },
       metadata: { event: 'AGENT_RUN_EXECUTED' },
     });
+
+    if (result.status === 'COMPLETED' && this.memoryService) {
+      await this.memoryService.distillRunMemorySafe({
+        workspaceId,
+        channelId: input.channelId,
+        videoId: input.videoId,
+        agentType: input.agentType as AgentType,
+        runId: String(saved._id),
+        output: result.output,
+      });
+    }
 
     return serializeRun(saved);
   }

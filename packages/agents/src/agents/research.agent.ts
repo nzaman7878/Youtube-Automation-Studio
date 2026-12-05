@@ -55,6 +55,9 @@ export function buildResearchPromptVariables(
   if (typeof input['regionCode'] === 'string' && input['regionCode'].trim()) {
     summaryParts.push(`Region focus: ${input['regionCode'].trim().toUpperCase()}`);
   }
+  if (typeof input['memoryContext'] === 'string' && input['memoryContext'].trim()) {
+    summaryParts.push(`Channel memory: ${input['memoryContext'].trim()}`);
+  }
 
   return {
     channelName,

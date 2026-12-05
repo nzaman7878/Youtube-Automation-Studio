@@ -51,6 +51,9 @@ export function buildIdeaPromptVariables(
   if (typeof input['researchContext'] === 'string' && input['researchContext'].trim()) {
     notes.push(`Research context: ${input['researchContext'].trim()}`);
   }
+  if (typeof input['memoryContext'] === 'string' && input['memoryContext'].trim()) {
+    notes.push(`Channel memory: ${input['memoryContext'].trim()}`);
+  }
   if (Array.isArray(input['recentVideoTitles']) && input['recentVideoTitles'].length > 0) {
     const titles = input['recentVideoTitles']
       .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)

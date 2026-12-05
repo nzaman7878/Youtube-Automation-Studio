@@ -69,6 +69,9 @@ export function buildReplyDraftPromptVariables(
   if (typeof input['followUpLink'] === 'string' && input['followUpLink'].trim()) {
     contextParts.push(`Reference link: ${input['followUpLink'].trim()}`);
   }
+  if (typeof input['memoryContext'] === 'string' && input['memoryContext'].trim()) {
+    contextParts.push(`Channel memory: ${input['memoryContext'].trim()}`);
+  }
 
   if (contextParts.length > 0) {
     vars['replyContext'] = contextParts.join('; ');

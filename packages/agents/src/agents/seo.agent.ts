@@ -126,6 +126,9 @@ export function buildSeoPromptVariables(
   if (typeof input['brandVoice'] === 'string' && input['brandVoice'].trim()) {
     summaryParts.push(`Voice: ${input['brandVoice'].trim()}`);
   }
+  if (typeof input['memoryContext'] === 'string' && input['memoryContext'].trim()) {
+    summaryParts.push(`Channel memory: ${input['memoryContext'].trim()}`);
+  }
   if (Array.isArray(input['secondaryKeywords']) && input['secondaryKeywords'].length > 0) {
     const kws = input['secondaryKeywords']
       .filter((k): k is string => typeof k === 'string' && k.trim().length > 0)

@@ -899,3 +899,84 @@ export type AnalyticsExperimentProposal = z.infer<typeof AnalyticsExperimentProp
 export type AnalyticsBenchmarks = z.infer<typeof AnalyticsBenchmarksSchema>;
 export type AnalyticsInsightAgentOutput = z.infer<typeof AnalyticsInsightAgentOutputSchema>;
 export type AnalyticsInsightRequestInput = z.infer<typeof AnalyticsInsightRequestSchema>;
+
+export const BrandVoiceFormattingPreferencesSchema = z.object({
+  maxTitleChars: z.coerce.number().int().min(20).max(100).default(60),
+  includeTimestamps: z.boolean().default(true),
+  defaultTargetMinutes: z.coerce.number().min(0.5).max(120).default(8),
+});
+
+export const ChannelBrandVoiceProfileSchema = z.object({
+  id: z.string().trim().min(1).optional(),
+  workspaceId: z.string().trim().min(1),
+  channelId: z.string().trim().min(1),
+  voiceTone: z.string().trim().min(2).max(300),
+  targetAudience: z.string().trim().max(300).default(''),
+  corePillars: z.array(z.string().trim().min(1).max(80)).max(15).default([]),
+  forbiddenPhrases: z.array(z.string().trim().min(1).max(100)).max(25).default([]),
+  preferredCtaStyle: z.string().trim().max(300).default(''),
+  signatureHooks: z.array(z.string().trim().min(1).max(200)).max(10).default([]),
+  brandColors: z.array(z.string().trim().min(2).max(30)).max(8).default([]),
+  formattingPreferences: BrandVoiceFormattingPreferencesSchema.default({}),
+  customInstructions: z.string().trim().max(1500).default(''),
+  updatedByUserId: z.string().trim().min(1).optional(),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+
+export const UpsertChannelBrandVoiceSchema = z.object({
+  voiceTone: z.string().trim().min(2, 'voiceTone is required').max(300),
+  targetAudience: z.string().trim().max(300).optional(),
+  corePillars: z.array(z.string().trim().min(1).max(80)).max(15).optional(),
+  forbiddenPhrases: z.array(z.string().trim().min(1).max(100)).max(25).optional(),
+  preferredCtaStyle: z.string().trim().max(300).optional(),
+  signatureHooks: z.array(z.string().trim().min(1).max(200)).max(10).optional(),
+  brandColors: z.array(z.string().trim().min(2).max(30)).max(8).optional(),
+  formattingPreferences: BrandVoiceFormattingPreferencesSchema.partial().optional(),
+  customInstructions: z.string().trim().max(1500).optional(),
+});
+
+export const AgentMemoryScopeEnum = z.enum(['WORKSPACE', 'CHANNEL', 'VIDEO']);
+export type AgentMemoryScope = z.infer<typeof AgentMemoryScopeEnum>;
+
+export const AgentMemoryKindEnum = z.enum([
+  'BRAND_STYLE',
+  'AUDIENCE_INSIGHT',
+  'CONTENT_FACT',
+  'EXPERIMENT_LEARNING',
+  'MODERATION_RULE',
+  'RUN_SUMMARY',
+]);
+export type AgentMemoryKind = z.infer<typeof AgentMemoryKindEnum>;
+
+export const CreateAgentMemoryRequestSchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
+  videoId: z.string().trim().min(1).optional(),
+  agentType: AgentTypeSchema.optional(),
+  scope: AgentMemoryScopeEnum.default('CHANNEL'),
+  kind: AgentMemoryKindEnum.default('AUDIENCE_INSIGHT'),
+  key: z.string().trim().min(2, 'key is required').max(120),
+  content: z.string().trim().min(2, 'content is required').max(2000),
+  importance: z.coerce.number().min(0).max(1).default(0.75),
+  tags: z.array(z.string().trim().min(1).max(40)).max(10).default([]),
+  ttlDays: z.coerce.number().int().min(1).max(3650).optional(),
+});
+
+export const ListAgentMemoriesQuerySchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
+  videoId: z.string().trim().min(1).optional(),
+  agentType: AgentTypeSchema.optional(),
+  scope: AgentMemoryScopeEnum.optional(),
+  kind: AgentMemoryKindEnum.optional(),
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type BrandVoiceFormattingPreferences = z.infer<
+  typeof BrandVoiceFormattingPreferencesSchema
+>;
+export type ChannelBrandVoiceProfile = z.infer<typeof ChannelBrandVoiceProfileSchema>;
+export type UpsertChannelBrandVoiceInput = z.infer<typeof UpsertChannelBrandVoiceSchema>;
+export type CreateAgentMemoryRequestInput = z.infer<typeof CreateAgentMemoryRequestSchema>;
+export type ListAgentMemoriesQueryInput = z.infer<typeof ListAgentMemoriesQuerySchema>;

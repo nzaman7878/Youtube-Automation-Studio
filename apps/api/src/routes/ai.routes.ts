@@ -4,10 +4,12 @@ import {
   AiUsageSummaryQuerySchema,
   AnalyticsInsightRequestSchema,
   ContentCalendarRequestSchema,
+  CreateAgentMemoryRequestSchema,
   CreatePromptTemplateRequestSchema,
   CreatePromptVersionRequestSchema,
   ExecuteAgentRunRequestSchema,
   IdeaAgentRequestSchema,
+  ListAgentMemoriesQuerySchema,
   ListAgentRunsQuerySchema,
   ListAiAuditsQuerySchema,
   ListPromptTemplatesQuerySchema,
@@ -20,7 +22,12 @@ import {
   SeedPromptsRequestSchema,
   SeoAgentRequestSchema,
   ThumbnailBriefRequestSchema,
+  UpsertChannelBrandVoiceSchema,
 } from '@yt-studio/shared';
+import {
+  AgentMemoryController,
+  agentMemoryController,
+} from '../controllers/agent-memory.controller.js';
 import { AgentController, agentController } from '../controllers/agent.controller.js';
 import { AiController, aiController } from '../controllers/ai.controller.js';
 import {
@@ -37,6 +44,7 @@ export function createAiRouter(
   workspaceMemberGuard: RequestHandler = requireWorkspaceMember,
   promptCtrl: PromptController = promptController,
   agentCtrl: AgentController = agentController,
+  memoryCtrl: AgentMemoryController = agentMemoryController,
 ): Router {
   const router = Router();
 
@@ -259,6 +267,58 @@ export function createAiRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(AnalyticsInsightRequestSchema),
     agentCtrl.runAnalyticsInsight,
+  );
+
+  // Channel Brand Voice Profile & Agent Long-Term Memory endpoints
+  router.get(
+    '/channels/:channelId/brand-voice',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_READ),
+    memoryCtrl.getBrandVoice,
+  );
+
+  router.put(
+    '/channels/:channelId/brand-voice',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(UpsertChannelBrandVoiceSchema),
+    memoryCtrl.upsertBrandVoice,
+  );
+
+  router.delete(
+    '/channels/:channelId/brand-voice',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    memoryCtrl.deleteBrandVoice,
+  );
+
+  router.get(
+    '/memories',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_READ),
+    validateQuery(ListAgentMemoriesQuerySchema),
+    memoryCtrl.listMemories,
+  );
+
+  router.post(
+    '/memories',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(CreateAgentMemoryRequestSchema),
+    memoryCtrl.createMemory,
+  );
+
+  router.delete(
+    '/memories/:memoryId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    memoryCtrl.deleteMemory,
   );
 
   return router;

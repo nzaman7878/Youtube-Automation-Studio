@@ -121,6 +121,9 @@ export function buildScriptPromptVariables(
   if (typeof input['preferredCtaType'] === 'string' && input['preferredCtaType'].trim()) {
     contextNotes.push(`CTA type: ${input['preferredCtaType'].trim()}`);
   }
+  if (typeof input['memoryContext'] === 'string' && input['memoryContext'].trim()) {
+    contextNotes.push(`Channel memory: ${input['memoryContext'].trim()}`);
+  }
 
   const targetMinutes =
     typeof input['targetMinutes'] === 'number' && Number.isFinite(input['targetMinutes'])

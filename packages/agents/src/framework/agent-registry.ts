@@ -1,4 +1,5 @@
 import { AgentType } from '@yt-studio/shared';
+import { ANALYTICS_AGENT_DEFINITION } from '../agents/analytics.agent.js';
 import { CONTENT_CALENDAR_AGENT_DEFINITION } from '../agents/content-calendar.agent.js';
 import { IDEA_AGENT_DEFINITION } from '../agents/idea.agent.js';
 import { MODERATION_AGENT_DEFINITION } from '../agents/moderation.agent.js';
@@ -24,12 +25,7 @@ export const BUILTIN_AGENT_DEFINITIONS: readonly AgentGraphDefinition[] = [
   CONTENT_CALENDAR_AGENT_DEFINITION,
   MODERATION_AGENT_DEFINITION,
   REPLY_DRAFT_AGENT_DEFINITION,
-  {
-    agentType: AgentType.ANALYTICS,
-    name: 'Analytics Insight Agent',
-    description: 'Evaluates video retention, CTR, and growth experiments into recommendations.',
-    promptKey: 'analytics.insight_summary',
-  },
+  ANALYTICS_AGENT_DEFINITION,
 ];
 
 /**

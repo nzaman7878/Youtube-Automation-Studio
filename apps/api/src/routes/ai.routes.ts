@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import {
   ActivatePromptVersionRequestSchema,
   AiUsageSummaryQuerySchema,
+  AnalyticsInsightRequestSchema,
   ContentCalendarRequestSchema,
   CreatePromptTemplateRequestSchema,
   CreatePromptVersionRequestSchema,
@@ -249,6 +250,15 @@ export function createAiRouter(
     requirePermission(Permission.COMMENT_MODERATE),
     validateBody(ReplyDraftRequestSchema),
     agentCtrl.runReplyDraft,
+  );
+
+  router.post(
+    '/analytics',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(AnalyticsInsightRequestSchema),
+    agentCtrl.runAnalyticsInsight,
   );
 
   return router;

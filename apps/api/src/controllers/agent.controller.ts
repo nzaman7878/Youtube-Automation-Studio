@@ -1,5 +1,6 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import {
+  type AnalyticsInsightRequestInput,
   type ContentCalendarRequestInput,
   type ExecuteAgentRunInput,
   type IdeaAgentRequestInput,
@@ -206,6 +207,23 @@ export class AgentController {
       const run = await this.service.runReplyDraft(
         getWorkspaceContextId(req),
         req.body as ReplyDraftRequestInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, { run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public runAnalyticsInsight = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const run = await this.service.runAnalyticsInsight(
+        getWorkspaceContextId(req),
+        req.body as AnalyticsInsightRequestInput,
         getAuditContext(req),
       );
       sendCreated(res, { run });

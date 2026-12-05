@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LlmProviderEnum, type LlmProvider } from '../config/env.schema.js';
+import { MetricTrendSchema } from './analytics.schema.js';
 import {
   CommentCategory,
   CommentCategorySchema,
@@ -783,3 +784,118 @@ export const ReplyDraftRequestSchema = z
 export type ReplyDraftOption = z.infer<typeof ReplyDraftOptionSchema>;
 export type ReplyDraftAgentOutput = z.infer<typeof ReplyDraftAgentOutputSchema>;
 export type ReplyDraftRequestInput = z.infer<typeof ReplyDraftRequestSchema>;
+
+export const AnalyticsImpactLevelEnum = z.enum(['HIGH', 'MEDIUM', 'LOW']);
+export type AnalyticsImpactLevel = z.infer<typeof AnalyticsImpactLevelEnum>;
+
+export const AnalyticsExperimentSurfaceEnum = z.enum([
+  'THUMBNAIL',
+  'TITLE',
+  'HOOK',
+  'PACING',
+  'CTA',
+  'SCHEDULE',
+]);
+export type AnalyticsExperimentSurface = z.infer<typeof AnalyticsExperimentSurfaceEnum>;
+
+export const AnalyticsFindingSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  metricName: z.string().trim().max(80).optional(),
+  evidence: z.string().trim().min(3).max(400),
+  impactLevel: AnalyticsImpactLevelEnum.default('MEDIUM'),
+  trend: MetricTrendSchema.optional(),
+});
+
+export const AnalyticsExperimentProposalSchema = z.object({
+  hypothesis: z.string().trim().min(5).max(400),
+  targetSurface: AnalyticsExperimentSurfaceEnum.default('HOOK'),
+  expectedImpact: AnalyticsImpactLevelEnum.default('MEDIUM'),
+  successMetric: z.string().trim().min(2).max(160),
+  priorityScore: z.number().int().min(1).max(100).default(75),
+});
+
+export const AnalyticsBenchmarksSchema = z.object({
+  overallCtrPercent: z.number().min(0).max(100).optional(),
+  averageRetentionPercent: z.number().min(0).max(100).optional(),
+  engagementRatePercent: z.number().min(0).max(100).optional(),
+  retentionCliffSeconds: z.number().nonnegative().optional(),
+  healthScore: z.number().int().min(0).max(100).optional(),
+});
+
+export const AnalyticsInsightAgentOutputSchema = z.object({
+  windowLabel: z.string().trim().min(1).max(80).default('last 28 days'),
+  executiveSummary: z.string().trim().min(10).max(1500),
+  wins: z.array(AnalyticsFindingSchema).default([]),
+  dropOffRisks: z.array(AnalyticsFindingSchema).default([]),
+  nextExperiments: z.array(AnalyticsExperimentProposalSchema).min(1),
+  computedBenchmarks: AnalyticsBenchmarksSchema.optional(),
+});
+
+export const AnalyticsMetricSnapshotInputSchema = z
+  .object({
+    views: z.coerce.number().nonnegative().optional(),
+    impressions: z.coerce.number().nonnegative().optional(),
+    ctrPercent: z.coerce.number().min(0).max(100).optional(),
+    averageViewDurationSeconds: z.coerce.number().nonnegative().optional(),
+    averageViewPercentage: z.coerce.number().min(0).max(100).optional(),
+    watchTimeHours: z.coerce.number().nonnegative().optional(),
+    subscribersGained: z.coerce.number().optional(),
+    subscribersLost: z.coerce.number().optional(),
+    likes: z.coerce.number().nonnegative().optional(),
+    comments: z.coerce.number().nonnegative().optional(),
+    shares: z.coerce.number().nonnegative().optional(),
+    retentionCurve: z
+      .array(
+        z.object({
+          second: z.coerce.number().nonnegative(),
+          percentage: z.coerce.number().min(0).max(100),
+        }),
+      )
+      .optional(),
+    topVideos: z
+      .array(
+        z.object({
+          title: z.string().trim().min(1).max(200),
+          views: z.coerce.number().nonnegative().optional(),
+          ctrPercent: z.coerce.number().min(0).max(100).optional(),
+          averageViewPercentage: z.coerce.number().min(0).max(100).optional(),
+        }),
+      )
+      .max(20)
+      .optional(),
+    previousWindow: z.record(z.number()).optional(),
+  })
+  .passthrough();
+
+export const AnalyticsInsightRequestSchema = z
+  .object({
+    workspaceId: z.string().trim().min(1).optional(),
+    channelId: z.string().trim().min(1).optional(),
+    videoId: z.string().trim().min(1).optional(),
+    windowLabel: z.string().trim().min(1).max(80).default('last 28 days'),
+    focusGoal: z
+      .enum(['CTR', 'RETENTION', 'SUBSCRIBER_GROWTH', 'REVENUE', 'OVERALL'])
+      .default('OVERALL'),
+    metrics: AnalyticsMetricSnapshotInputSchema.optional(),
+    threadId: z.string().trim().min(1).max(120).optional(),
+    preferredProvider: LlmProviderEnum.optional(),
+    promptVersion: z.coerce.number().int().positive().optional(),
+  })
+  .refine(
+    (data) =>
+      Boolean(
+        (data.metrics && Object.keys(data.metrics).length > 0) ||
+          data.channelId ||
+          data.videoId,
+      ),
+    {
+      message: 'Either non-empty metrics, channelId, or videoId must be provided',
+      path: ['metrics'],
+    },
+  );
+
+export type AnalyticsFinding = z.infer<typeof AnalyticsFindingSchema>;
+export type AnalyticsExperimentProposal = z.infer<typeof AnalyticsExperimentProposalSchema>;
+export type AnalyticsBenchmarks = z.infer<typeof AnalyticsBenchmarksSchema>;
+export type AnalyticsInsightAgentOutput = z.infer<typeof AnalyticsInsightAgentOutputSchema>;
+export type AnalyticsInsightRequestInput = z.infer<typeof AnalyticsInsightRequestSchema>;

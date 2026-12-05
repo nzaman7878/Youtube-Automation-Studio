@@ -3,6 +3,7 @@ import {
   AuditAction,
   AuditTarget,
   VideoPipelineStatus,
+  type AnalyticsInsightRequestInput,
   type ContentCalendarRequestInput,
   type ExecuteAgentRunInput,
   type IdeaAgentRequestInput,
@@ -113,7 +114,8 @@ export class AgentOrchestratorService {
       agentType === AgentType.THUMBNAIL_BRIEF ||
       agentType === AgentType.CONTENT_CALENDAR ||
       agentType === AgentType.MODERATION ||
-      agentType === AgentType.REPLY_DRAFTING;
+      agentType === AgentType.REPLY_DRAFTING ||
+      agentType === AgentType.ANALYTICS;
 
     if (!needsChannelEnrichment) {
       return rawInput;
@@ -151,7 +153,8 @@ export class AgentOrchestratorService {
         agentType === AgentType.SEO ||
         agentType === AgentType.THUMBNAIL_BRIEF ||
         agentType === AgentType.MODERATION ||
-        agentType === AgentType.REPLY_DRAFTING) &&
+        agentType === AgentType.REPLY_DRAFTING ||
+        agentType === AgentType.ANALYTICS) &&
       videoId &&
       this.videos
     ) {
@@ -869,6 +872,94 @@ export class AgentOrchestratorService {
           brandVoice: input.brandVoice,
           followUpLink: input.followUpLink,
           ctaPrompt: input.ctaPrompt,
+        },
+      },
+      auditContext,
+    );
+  }
+
+  public async runAnalyticsInsight(
+    workspaceId: string,
+    input: AnalyticsInsightRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedAgentRun> {
+    let resolvedChannelId = input.channelId;
+    const hydratedMetrics: Record<string, unknown> = { ...(input.metrics ?? {}) };
+
+    if (input.channelId && this.channels) {
+      const channel = await this.channels.findByIdInWorkspace(
+        workspaceId,
+        input.channelId,
+      );
+      if (!channel) {
+        throw new NotFoundError('Referenced channel not found in workspace');
+      }
+      if (
+        hydratedMetrics['totalViews'] === undefined &&
+        hydratedMetrics['views'] === undefined &&
+        channel.metadata?.viewCount !== undefined
+      ) {
+        hydratedMetrics['totalViews'] = channel.metadata.viewCount;
+      }
+      if (
+        hydratedMetrics['subscriberCount'] === undefined &&
+        channel.metadata?.subscriberCount !== undefined
+      ) {
+        hydratedMetrics['subscriberCount'] = channel.metadata.subscriberCount;
+      }
+    }
+
+    if (input.videoId && this.videos) {
+      const video = await this.videos.findByIdInWorkspace(workspaceId, input.videoId);
+      if (!video) {
+        throw new NotFoundError('Referenced video not found in workspace');
+      }
+      if (!resolvedChannelId && video.channelId) {
+        resolvedChannelId = video.channelId;
+      }
+      if (hydratedMetrics['views'] === undefined && video.statistics?.viewCount !== undefined) {
+        hydratedMetrics['views'] = video.statistics.viewCount;
+      }
+      if (hydratedMetrics['likes'] === undefined && video.statistics?.likeCount !== undefined) {
+        hydratedMetrics['likes'] = video.statistics.likeCount;
+      }
+      if (
+        hydratedMetrics['comments'] === undefined &&
+        video.statistics?.commentCount !== undefined
+      ) {
+        hydratedMetrics['comments'] = video.statistics.commentCount;
+      }
+    } else if (
+      resolvedChannelId &&
+      hydratedMetrics['topVideos'] === undefined &&
+      this.videos
+    ) {
+      const page = await this.videos.listByWorkspace(workspaceId, {
+        channelId: resolvedChannelId,
+        page: 1,
+        limit: 5,
+      });
+      if (page.data.length > 0) {
+        hydratedMetrics['topVideos'] = page.data.map((v) => ({
+          title: v.metadata?.title ?? 'Untitled',
+          views: v.statistics?.viewCount ?? 0,
+        }));
+      }
+    }
+
+    return this.executeRun(
+      workspaceId,
+      {
+        channelId: resolvedChannelId,
+        videoId: input.videoId,
+        agentType: AgentType.ANALYTICS,
+        threadId: input.threadId,
+        preferredProvider: input.preferredProvider,
+        promptVersion: input.promptVersion,
+        input: {
+          windowLabel: input.windowLabel,
+          focusGoal: input.focusGoal,
+          metrics: hydratedMetrics,
         },
       },
       auditContext,

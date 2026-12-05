@@ -1,0 +1,51 @@
+{
+  "name": "Slack Alert & Reply Draft on Flagged Comment",
+  "active": false,
+  "nodes": [
+    {
+      "id": "node-webhook-comment",
+      "name": "YT Comment Flagged Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "yt-studio-comment-escalation",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "node-slack-alert",
+      "name": "Alert Moderation Team in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [520, 240],
+      "parameters": {
+        "channel": "{{slackChannel}}",
+        "text": "Flagged viewer comment ({{ $json.data.category }}) requires review on channel {{channelId}}."
+      }
+    },
+    {
+      "id": "node-callback-draft",
+      "name": "Callback Backend for Reply Draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [520, 380],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$vars.YT_API_URL || 'http://host.docker.internal:4000'}}/api/v1/n8n/webhooks/inbound"
+      }
+    }
+  ],
+  "connections": {
+    "YT Comment Flagged Webhook": {
+      "main": [
+        [
+          { "node": "Alert Moderation Team in Slack", "type": "main", "index": 0 },
+          { "node": "Callback Backend for Reply Draft", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

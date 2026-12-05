@@ -1,0 +1,36 @@
+{
+  "name": "New Video Discovery to AI SEO Approval Pack",
+  "active": false,
+  "nodes": [
+    {
+      "id": "node-webhook-draft",
+      "name": "YT New Video Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "yt-studio-new-video-seo",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "node-seo-agent",
+      "name": "Generate SEO Metadata Pack (HITL Gated)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [520, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$vars.YT_API_URL || 'http://host.docker.internal:4000'}}/api/v1/ai/seo",
+        "jsonBody": "={{ JSON.stringify({ channelId: $json.channelId, videoId: $json.data.videoId, primaryKeyword: $json.data.title, summary: 'Automated SEO packaging trigger', requireApproval: true }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "YT New Video Webhook": {
+      "main": [[{ "node": "Generate SEO Metadata Pack (HITL Gated)", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

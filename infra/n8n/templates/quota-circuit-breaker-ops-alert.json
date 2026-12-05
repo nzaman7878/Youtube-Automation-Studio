@@ -1,0 +1,35 @@
+{
+  "name": "Quota Circuit Breaker & Dead-Letter Ops Escalation",
+  "active": false,
+  "nodes": [
+    {
+      "id": "node-webhook-ops",
+      "name": "YT Ops Reliability Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "yt-studio-ops-escalation",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "node-ops-slack",
+      "name": "Notify On-Call Channel",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [520, 300],
+      "parameters": {
+        "channel": "{{opsSlackChannel}}",
+        "text": "[ALERT {{workspaceId}}] {{ $json.eventType }} triggered. Details: {{ JSON.stringify($json.data) }}"
+      }
+    }
+  ],
+  "connections": {
+    "YT Ops Reliability Webhook": {
+      "main": [[{ "node": "Notify On-Call Channel", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

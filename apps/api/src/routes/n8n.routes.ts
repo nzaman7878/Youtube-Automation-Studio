@@ -3,6 +3,8 @@ import {
   CreateN8nTriggerSubscriptionSchema,
   DispatchN8nWebhookRequestSchema,
   EmitN8nTriggerEventRequestSchema,
+  InstantiateN8nTemplateRequestSchema,
+  ListN8nTemplatesQuerySchema,
   ListN8nTriggerSubscriptionsQuerySchema,
   ListWebhookDeliveriesQuerySchema,
   Permission,
@@ -100,6 +102,33 @@ export function createN8nRouter(
     requirePermission(Permission.WORKFLOW_MANAGE),
     validateBody(EmitN8nTriggerEventRequestSchema),
     controller.emitTrigger,
+  );
+
+  // Curated Workflow Template Library
+  router.get(
+    '/templates',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ListN8nTemplatesQuerySchema),
+    controller.listTemplates,
+  );
+
+  router.get(
+    '/templates/:templateId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    controller.getTemplate,
+  );
+
+  router.post(
+    '/templates/:templateId/instantiate',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(InstantiateN8nTemplateRequestSchema),
+    controller.instantiateTemplate,
   );
 
   return router;

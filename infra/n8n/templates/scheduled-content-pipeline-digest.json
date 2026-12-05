@@ -1,0 +1,35 @@
+{
+  "name": "Scheduled Publish & Cron Pipeline Tracker",
+  "active": false,
+  "nodes": [
+    {
+      "id": "node-webhook-schedule",
+      "name": "YT Schedule Event Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "yt-studio-schedule-tracker",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "node-notion-sync",
+      "name": "Log Schedule State in Notion",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2,
+      "position": [520, 300],
+      "parameters": {
+        "databaseId": "{{notionDatabaseId}}",
+        "title": "={{ $json.data.title || $json.data.name || $json.eventType }}"
+      }
+    }
+  ],
+  "connections": {
+    "YT Schedule Event Webhook": {
+      "main": [[{ "node": "Log Schedule State in Notion", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

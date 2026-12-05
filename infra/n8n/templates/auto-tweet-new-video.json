@@ -1,0 +1,75 @@
+{
+  "name": "Auto-Tweet New Video with AI Summary",
+  "active": false,
+  "nodes": [
+    {
+      "id": "node-webhook-published",
+      "name": "YT Video Published Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "yt-studio-auto-tweet",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "node-verify-event",
+      "name": "Filter Published Event",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 300],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.eventType }}",
+              "operation": "equals",
+              "value2": "video.published"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node-ai-summary",
+      "name": "Generate Social Hook via YT Studio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [740, 260],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$vars.YT_API_URL || 'http://host.docker.internal:4000'}}/api/v1/ai/seo",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-workspace-id", "value": "{{workspaceId}}" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node-post-x",
+      "name": "Publish Announcement to X",
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [1000, 260],
+      "parameters": {
+        "text": "New video live: {{ $json.data.title }} https://youtube.com/watch?v={{ $json.data.youtubeVideoId }} #{{hashtagSuffix}}"
+      }
+    }
+  ],
+  "connections": {
+    "YT Video Published Webhook": {
+      "main": [[{ "node": "Filter Published Event", "type": "main", "index": 0 }]]
+    },
+    "Filter Published Event": {
+      "main": [[{ "node": "Generate Social Hook via YT Studio", "type": "main", "index": 0 }]]
+    },
+    "Generate Social Hook via YT Studio": {
+      "main": [[{ "node": "Publish Announcement to X", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

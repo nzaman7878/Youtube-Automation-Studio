@@ -6,6 +6,8 @@ import {
   type CreateN8nTriggerSubscriptionInput,
   type DispatchN8nWebhookRequestInput,
   type EmitN8nTriggerEventRequestInput,
+  type InstantiateN8nTemplateRequestInput,
+  type ListN8nTemplatesQueryInput,
   type ListN8nTriggerSubscriptionsQueryInput,
   type ListWebhookDeliveriesQueryInput,
   type UpdateN8nTriggerSubscriptionInput,
@@ -22,6 +24,10 @@ import {
   n8nTriggerDispatcher,
   type N8nTriggerDispatcherService,
 } from '../services/n8n-trigger-dispatcher.service.js';
+import {
+  n8nTemplateService,
+  type N8nTemplateService,
+} from '../services/n8n-template.service.js';
 import {
   n8nWebhookService,
   type N8nWebhookService,
@@ -58,17 +64,20 @@ export class N8nController {
   private readonly audit: IAuditService;
   private readonly webhooks: N8nWebhookService;
   private readonly triggers: N8nTriggerDispatcherService;
+  private readonly templates: N8nTemplateService;
 
   constructor(
     client: N8nClientService = n8nClientService,
     audit: IAuditService = auditService,
     webhooks: N8nWebhookService = n8nWebhookService,
     triggers: N8nTriggerDispatcherService = n8nTriggerDispatcher,
+    templates: N8nTemplateService = n8nTemplateService,
   ) {
     this.client = client;
     this.audit = audit;
     this.webhooks = webhooks;
     this.triggers = triggers;
+    this.templates = templates;
   }
 
   public getStatus = async (
@@ -265,6 +274,54 @@ export class N8nController {
           channelId: body.channelId,
           data: body.data,
         },
+        getAuditContext(req),
+      );
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listTemplates = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ListN8nTemplatesQueryInput>).validatedQuery ?? {};
+      const templates = this.templates.listTemplates(query);
+      sendSuccess(res, templates);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public getTemplate = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const template = this.templates.getTemplate(
+        getRequiredParam(req, 'templateId', 'Template ID'),
+      );
+      sendSuccess(res, { template });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public instantiateTemplate = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.templates.instantiateTemplate(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'templateId', 'Template ID'),
+        req.body as InstantiateN8nTemplateRequestInput,
         getAuditContext(req),
       );
       sendSuccess(res, result);

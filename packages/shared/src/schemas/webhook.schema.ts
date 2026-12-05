@@ -138,6 +138,87 @@ export type EmitN8nTriggerEventRequestInput = z.infer<
 
 export type WebhookEventType = z.infer<typeof WebhookEventTypeSchema>;
 export type N8nWebhookPayload = z.infer<typeof N8nWebhookPayloadSchema>;
+
+export const N8nTemplateCategoryEnum = z.enum([
+  'DISTRIBUTION',
+  'MODERATION',
+  'PRODUCTION',
+  'ANALYTICS',
+  'OPERATIONS',
+]);
+
+export const N8nWorkflowNodeSchema = z.object({
+  id: z.string().trim().min(1),
+  name: z.string().trim().min(1),
+  type: z.string().trim().min(1),
+  typeVersion: z.number().positive(),
+  position: z.tuple([z.number(), z.number()]),
+  parameters: z.record(z.unknown()).default({}),
+});
+
+export const N8nWorkflowBlueprintSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  active: z.boolean().default(false),
+  nodes: z.array(N8nWorkflowNodeSchema).min(2),
+  connections: z.record(z.unknown()).default({}),
+  settings: z.record(z.unknown()).default({ executionOrder: 'v1' }),
+});
+
+export const N8nTemplateParameterSchema = z.object({
+  key: z.string().trim().min(1).max(60),
+  label: z.string().trim().min(1).max(100),
+  description: z.string().trim().min(1).max(300),
+  required: z.boolean().default(false),
+  defaultValue: z.string().trim().max(240).optional(),
+});
+
+export const N8nWorkflowTemplateSchema = z.object({
+  templateId: z.string().trim().min(2).max(80),
+  name: z.string().trim().min(2).max(160),
+  description: z.string().trim().min(5).max(500),
+  category: N8nTemplateCategoryEnum,
+  version: z.string().trim().min(1).default('1.0.0'),
+  triggerEvents: z.array(WebhookEventTypeSchema).min(1),
+  defaultWebhookPath: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .regex(/^[a-zA-Z0-9/_-]+$/),
+  requiredCredentials: z.array(z.string().trim().min(1)).default([]),
+  tags: z.array(z.string().trim().min(1)).default([]),
+  parameters: z.array(N8nTemplateParameterSchema).default([]),
+  blueprint: N8nWorkflowBlueprintSchema,
+});
+
+export const ListN8nTemplatesQuerySchema = z.object({
+  category: N8nTemplateCategoryEnum.optional(),
+  eventType: WebhookEventTypeSchema.optional(),
+  search: z.string().trim().max(100).optional(),
+});
+
+export const InstantiateN8nTemplateRequestSchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
+  customName: z.string().trim().min(2).max(160).optional(),
+  webhookPath: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .regex(/^[a-zA-Z0-9/_-]+$/, 'webhookPath must be a clean relative path')
+    .optional(),
+  parameters: z.record(z.string().max(1000)).default({}),
+});
+
+export type N8nTemplateCategory = z.infer<typeof N8nTemplateCategoryEnum>;
+export type N8nWorkflowNode = z.infer<typeof N8nWorkflowNodeSchema>;
+export type N8nWorkflowBlueprint = z.infer<typeof N8nWorkflowBlueprintSchema>;
+export type N8nTemplateParameter = z.infer<typeof N8nTemplateParameterSchema>;
+export type N8nWorkflowTemplate = z.infer<typeof N8nWorkflowTemplateSchema>;
+export type ListN8nTemplatesQueryInput = z.infer<typeof ListN8nTemplatesQuerySchema>;
+export type InstantiateN8nTemplateRequestInput = z.infer<
+  typeof InstantiateN8nTemplateRequestSchema
+>;
 export type N8nInboundAction = z.infer<typeof N8nInboundActionEnum>;
 export type N8nInboundWebhookRequestInput = z.infer<typeof N8nInboundWebhookRequestSchema>;
 export type WebhookDeliveryDirection = z.infer<typeof WebhookDeliveryDirectionEnum>;

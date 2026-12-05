@@ -9,6 +9,7 @@ import {
   type ListScheduledTasksQueryInput,
   type UpdateScheduledTaskInput,
 } from '@yt-studio/shared';
+import { config } from '../config.js';
 import { ConflictError, NotFoundError } from '../errors/app-error.js';
 import { logger } from '../logger/index.js';
 import { type IScheduledTaskDocument } from '../models/schedule.model.js';
@@ -25,6 +26,10 @@ import {
   jobLifecycleService,
   type JobLifecycleService,
 } from './job-lifecycle.service.js';
+import {
+  n8nTriggerDispatcher,
+  type N8nTriggerDispatcherService,
+} from './n8n-trigger-dispatcher.service.js';
 import { realtimeService, type RealtimeService } from './realtime.service.js';
 import { type WorkspaceAuditContext } from './workspace.service.js';
 
@@ -53,6 +58,7 @@ export class SchedulerService {
   private readonly idempotency: IdempotencyService;
   private readonly audit: IAuditService;
   private readonly realtime: RealtimeService;
+  private readonly triggers?: N8nTriggerDispatcherService;
   private readonly nowProvider: () => Date;
 
   constructor(deps?: {
@@ -61,6 +67,7 @@ export class SchedulerService {
     idempotency?: IdempotencyService;
     audit?: IAuditService;
     realtime?: RealtimeService;
+    triggers?: N8nTriggerDispatcherService;
     nowProvider?: () => Date;
   }) {
     this.schedules = deps?.scheduleRepo ?? scheduledTaskRepository;
@@ -68,6 +75,8 @@ export class SchedulerService {
     this.idempotency = deps?.idempotency ?? idempotencyService;
     this.audit = deps?.audit ?? auditService;
     this.realtime = deps?.realtime ?? realtimeService;
+    this.triggers =
+      deps?.triggers ?? (config.NODE_ENV === 'test' ? undefined : n8nTriggerDispatcher);
     this.nowProvider = deps?.nowProvider ?? (() => new Date());
   }
 
@@ -302,6 +311,25 @@ export class SchedulerService {
       },
     });
 
+    if (this.triggers) {
+      await this.triggers.emitTriggerEventSafe(
+        {
+          workspaceId,
+          eventType: 'schedule.triggered',
+          channelId: existing.channelId,
+          data: {
+            scheduleId,
+            name: existing.name,
+            queueName: existing.queueName,
+            jobName: existing.jobName,
+            jobId,
+            manual: true,
+          },
+        },
+        auditContext,
+      );
+    }
+
     return {
       schedule: serializeSchedule(updated ?? existing),
       job,
@@ -381,6 +409,23 @@ export class SchedulerService {
             nextRunAt: nextRunAt.toISOString(),
           },
         });
+
+        if (this.triggers) {
+          await this.triggers.emitTriggerEventSafe({
+            workspaceId: task.workspaceId,
+            eventType: 'schedule.triggered',
+            channelId: task.channelId,
+            data: {
+              scheduleId,
+              name: task.name,
+              queueName: task.queueName,
+              jobName: task.jobName,
+              jobId,
+              manual: false,
+              nextRunAt: nextRunAt.toISOString(),
+            },
+          });
+        }
 
         triggeredJobs.push({
           scheduleId,

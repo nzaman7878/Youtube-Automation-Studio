@@ -9,6 +9,7 @@ import {
   type SyncVideosRequestInput,
   type VideoMetadata,
 } from '@yt-studio/shared';
+import { config } from '../config.js';
 import { NotFoundError, YouTubeApiError } from '../errors/app-error.js';
 import { logger } from '../logger/index.js';
 import { type IVideoDocument } from '../models/video.model.js';
@@ -31,6 +32,10 @@ import {
   type VideoCacheService,
 } from './video-cache.service.js';
 import { type WorkspaceAuditContext } from './workspace.service.js';
+import {
+  n8nTriggerDispatcher,
+  type N8nTriggerDispatcherService,
+} from './n8n-trigger-dispatcher.service.js';
 import {
   youTubeClientService,
   type YouTubeClientService,
@@ -227,6 +232,7 @@ export class VideoSyncService {
   private readonly ytClient: YouTubeClientService;
   private readonly cache: VideoCacheService;
   private readonly audit: IAuditService;
+  private readonly triggers?: N8nTriggerDispatcherService;
 
   constructor(deps?: {
     channelRepo?: IChannelRepository;
@@ -235,6 +241,7 @@ export class VideoSyncService {
     ytClient?: YouTubeClientService;
     cache?: VideoCacheService;
     audit?: IAuditService;
+    triggers?: N8nTriggerDispatcherService;
   }) {
     this.channels = deps?.channelRepo ?? channelRepository;
     this.videos = deps?.videoRepo ?? videoRepository;
@@ -242,6 +249,8 @@ export class VideoSyncService {
     this.ytClient = deps?.ytClient ?? youTubeClientService;
     this.cache = deps?.cache ?? videoCacheService;
     this.audit = deps?.audit ?? auditService;
+    this.triggers =
+      deps?.triggers ?? (config.NODE_ENV === 'test' ? undefined : n8nTriggerDispatcher);
   }
 
   private async upsertFromYouTubeItem(
@@ -279,6 +288,11 @@ export class VideoSyncService {
           ? 'SD'
           : undefined;
 
+    const existingBefore = await this.videos.findByYouTubeIdInWorkspace(
+      workspaceId,
+      item.id,
+    );
+
     const saved = await this.videos.upsertSyncedVideo({
       workspaceId,
       channelId,
@@ -304,6 +318,22 @@ export class VideoSyncService {
     const id = typeof serialized['id'] === 'string' ? serialized['id'] : String(saved._id);
     await this.cache.invalidateVideo(workspaceId, id, item.id);
     await this.cache.setVideo(serialized);
+
+    if (!existingBefore && this.triggers) {
+      await this.triggers.emitTriggerEventSafe({
+        workspaceId,
+        eventType: 'video.drafted',
+        channelId,
+        data: {
+          videoId: id,
+          youtubeVideoId: item.id,
+          title,
+          status: saved.status,
+          source: 'youtube_sync',
+        },
+      });
+    }
+
     return serialized;
   }
 

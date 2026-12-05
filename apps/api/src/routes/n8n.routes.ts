@@ -1,8 +1,12 @@
 import { Router, type RequestHandler } from 'express';
 import {
+  CreateN8nTriggerSubscriptionSchema,
   DispatchN8nWebhookRequestSchema,
+  EmitN8nTriggerEventRequestSchema,
+  ListN8nTriggerSubscriptionsQuerySchema,
   ListWebhookDeliveriesQuerySchema,
   Permission,
+  UpdateN8nTriggerSubscriptionSchema,
 } from '@yt-studio/shared';
 import { N8nController, n8nController } from '../controllers/n8n.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
@@ -51,6 +55,51 @@ export function createN8nRouter(
     requirePermission(Permission.WORKFLOW_READ),
     validateQuery(ListWebhookDeliveriesQuerySchema),
     controller.listWebhookDeliveries,
+  );
+
+  // Workflow Trigger Subscriptions (new video, comment, schedule)
+  router.get(
+    '/triggers',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ListN8nTriggerSubscriptionsQuerySchema),
+    controller.listTriggers,
+  );
+
+  router.post(
+    '/triggers',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(CreateN8nTriggerSubscriptionSchema),
+    controller.createTrigger,
+  );
+
+  router.patch(
+    '/triggers/:subscriptionId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(UpdateN8nTriggerSubscriptionSchema),
+    controller.updateTrigger,
+  );
+
+  router.delete(
+    '/triggers/:subscriptionId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    controller.deleteTrigger,
+  );
+
+  router.post(
+    '/triggers/emit',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(EmitN8nTriggerEventRequestSchema),
+    controller.emitTrigger,
   );
 
   return router;

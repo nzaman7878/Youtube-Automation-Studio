@@ -58,6 +58,10 @@ import {
 } from './agent-memory.service.js';
 import { auditService, type IAuditService } from './audit.service.js';
 import {
+  n8nTriggerDispatcher,
+  type N8nTriggerDispatcherService,
+} from './n8n-trigger-dispatcher.service.js';
+import {
   llmCostTrackingService,
   type LlmCostTrackingService,
 } from './llm-cost-tracking.service.js';
@@ -81,6 +85,7 @@ export class AgentOrchestratorService {
   private readonly channels?: IChannelRepository;
   private readonly videos?: IVideoRepository;
   private readonly memoryService?: AgentMemoryService;
+  private readonly triggers?: N8nTriggerDispatcherService;
   private readonly checkpointer: WorkspaceScopedCheckpointer;
   private readonly audit: IAuditService;
 
@@ -92,6 +97,7 @@ export class AgentOrchestratorService {
     channelRepo?: IChannelRepository;
     videoRepo?: IVideoRepository;
     memoryService?: AgentMemoryService;
+    triggers?: N8nTriggerDispatcherService;
     checkpointer?: WorkspaceScopedCheckpointer;
     audit?: IAuditService;
   }) {
@@ -105,6 +111,8 @@ export class AgentOrchestratorService {
       deps?.videoRepo ?? (config.NODE_ENV === 'test' ? undefined : videoRepository);
     this.memoryService =
       deps?.memoryService ?? (config.NODE_ENV === 'test' ? undefined : agentMemoryService);
+    this.triggers =
+      deps?.triggers ?? (config.NODE_ENV === 'test' ? undefined : n8nTriggerDispatcher);
     this.checkpointer = deps?.checkpointer ?? defaultAgentCheckpointer;
     this.audit = deps?.audit ?? auditService;
   }
@@ -358,6 +366,91 @@ export class AgentOrchestratorService {
         runId: String(saved._id),
         output: result.output,
       });
+    }
+
+    if (this.triggers) {
+      const runId = String(saved._id);
+      if (result.status === 'AWAITING_APPROVAL') {
+        await this.triggers.emitTriggerEventSafe(
+          {
+            workspaceId,
+            eventType: 'agent.approval_required',
+            channelId: input.channelId,
+            data: { runId, agentType: input.agentType, threadId: result.threadId, videoId: input.videoId },
+          },
+          auditContext,
+        );
+      } else if (result.status === 'COMPLETED') {
+        await this.triggers.emitTriggerEventSafe(
+          {
+            workspaceId,
+            eventType: 'agent.run_completed',
+            channelId: input.channelId,
+            data: { runId, agentType: input.agentType, threadId: result.threadId, videoId: input.videoId },
+          },
+          auditContext,
+        );
+
+        const out = result.output ?? {};
+        if (input.agentType === AgentType.MODERATION) {
+          await this.triggers.emitTriggerEventSafe(
+            {
+              workspaceId,
+              eventType: 'comment.received',
+              channelId: input.channelId,
+              data: {
+                runId,
+                videoId: input.videoId,
+                category: out['category'],
+                confidence: out['confidence'],
+                suggestedAction: out['suggestedAction'],
+              },
+            },
+            auditContext,
+          );
+
+          const category = out['category'];
+          if (
+            category === 'SPAM' ||
+            category === 'ABUSE' ||
+            category === 'CRITIQUE' ||
+            out['requiresHumanReview'] === true
+          ) {
+            await this.triggers.emitTriggerEventSafe(
+              {
+                workspaceId,
+                eventType: 'comment.flagged',
+                channelId: input.channelId,
+                data: {
+                  runId,
+                  videoId: input.videoId,
+                  category,
+                  suggestedAction: out['suggestedAction'],
+                  moderationStatus: out['moderationStatus'],
+                  riskFlags: out['riskFlags'] ?? [],
+                },
+              },
+              auditContext,
+            );
+          }
+        } else if (input.agentType === AgentType.REPLY_DRAFTING) {
+          await this.triggers.emitTriggerEventSafe(
+            {
+              workspaceId,
+              eventType: 'comment.replied',
+              channelId: input.channelId,
+              data: {
+                runId,
+                videoId: input.videoId,
+                commentCategory: out['commentCategory'],
+                recommendedReply: out['recommendedReply'],
+                moderationStatus: out['moderationStatus'],
+              },
+            },
+            auditContext,
+          );
+        }
+      }
     }
 
     return serializeRun(saved);

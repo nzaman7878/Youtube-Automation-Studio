@@ -26,6 +26,7 @@ export const WebhookEventTypeSchema = z.enum([
   'job.dead_lettered',
   'agent.run_completed',
   'agent.approval_required',
+  'schedule.triggered',
 ]);
 
 export const N8nWebhookPayloadSchema = z.object({
@@ -87,6 +88,53 @@ export const ListWebhookDeliveriesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
+
+export const CreateN8nTriggerSubscriptionSchema = z.object({
+  name: z.string().trim().min(2, 'Trigger name must be at least 2 characters').max(120),
+  channelId: z.string().trim().min(1).optional(),
+  eventTypes: z.array(WebhookEventTypeSchema).min(1).max(16),
+  webhookPath: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .regex(/^[a-zA-Z0-9/_-]+$/, 'webhookPath must be a clean relative path')
+    .default('webhook/yt-studio-events'),
+  workflowId: z.string().trim().min(1).max(120).optional(),
+  enabled: z.boolean().default(true),
+});
+
+export const UpdateN8nTriggerSubscriptionSchema = CreateN8nTriggerSubscriptionSchema.partial();
+
+export const ListN8nTriggerSubscriptionsQuerySchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
+  eventType: WebhookEventTypeSchema.optional(),
+  enabled: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => (typeof v === 'boolean' ? v : v === 'true'))
+    .optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const EmitN8nTriggerEventRequestSchema = z.object({
+  eventType: WebhookEventTypeSchema,
+  channelId: z.string().trim().min(1).optional(),
+  data: z.record(z.unknown()).default({}),
+});
+
+export type CreateN8nTriggerSubscriptionInput = z.infer<
+  typeof CreateN8nTriggerSubscriptionSchema
+>;
+export type UpdateN8nTriggerSubscriptionInput = z.infer<
+  typeof UpdateN8nTriggerSubscriptionSchema
+>;
+export type ListN8nTriggerSubscriptionsQueryInput = z.infer<
+  typeof ListN8nTriggerSubscriptionsQuerySchema
+>;
+export type EmitN8nTriggerEventRequestInput = z.infer<
+  typeof EmitN8nTriggerEventRequestSchema
+>;
 
 export type WebhookEventType = z.infer<typeof WebhookEventTypeSchema>;
 export type N8nWebhookPayload = z.infer<typeof N8nWebhookPayloadSchema>;

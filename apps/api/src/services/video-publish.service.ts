@@ -10,6 +10,7 @@ import {
   type ScheduleVideoPublishInput,
   type VideoMetadata,
 } from '@yt-studio/shared';
+import { config } from '../config.js';
 import {
   BadRequestError,
   ConflictError,
@@ -24,6 +25,10 @@ import {
 import { auditService, type IAuditService } from './audit.service.js';
 import { videoCacheService, type VideoCacheService } from './video-cache.service.js';
 import { type WorkspaceAuditContext } from './workspace.service.js';
+import {
+  n8nTriggerDispatcher,
+  type N8nTriggerDispatcherService,
+} from './n8n-trigger-dispatcher.service.js';
 import {
   youTubeClientService,
   type YouTubeClientService,
@@ -77,6 +82,7 @@ export class VideoPublishService {
   private readonly ytClient: YouTubeClientService;
   private readonly cache: VideoCacheService;
   private readonly audit: IAuditService;
+  private readonly triggers?: N8nTriggerDispatcherService;
   private readonly nowProvider: () => Date;
 
   constructor(deps?: {
@@ -84,12 +90,15 @@ export class VideoPublishService {
     ytClient?: YouTubeClientService;
     videoCache?: VideoCacheService;
     audit?: IAuditService;
+    triggers?: N8nTriggerDispatcherService;
     nowProvider?: () => Date;
   }) {
     this.videos = deps?.videoRepo ?? videoRepository;
     this.ytClient = deps?.ytClient ?? youTubeClientService;
     this.cache = deps?.videoCache ?? videoCacheService;
     this.audit = deps?.audit ?? auditService;
+    this.triggers =
+      deps?.triggers ?? (config.NODE_ENV === 'test' ? undefined : n8nTriggerDispatcher);
     this.nowProvider = deps?.nowProvider ?? (() => new Date());
   }
 
@@ -192,6 +201,23 @@ export class VideoPublishService {
       },
     });
 
+    if (this.triggers) {
+      await this.triggers.emitTriggerEventSafe(
+        {
+          workspaceId,
+          eventType: 'video.scheduled',
+          channelId: existing.channelId,
+          data: {
+            videoId,
+            title: nextMetadata.title,
+            scheduledPublishTime: input.scheduledPublishTime.toISOString(),
+            syncedToYouTube,
+          },
+        },
+        auditContext,
+      );
+    }
+
     logger.info(
       {
         workspaceId,
@@ -290,6 +316,23 @@ export class VideoPublishService {
         quotaUnitsCharged: QuotaConstants.COST_MUTATION,
       },
     });
+
+    if (this.triggers) {
+      await this.triggers.emitTriggerEventSafe(
+        {
+          workspaceId,
+          eventType: 'video.published',
+          channelId: existing.channelId,
+          data: {
+            videoId,
+            youtubeVideoId: existing.youtubeVideoId,
+            title: nextMetadata.title,
+            privacyStatus: targetPrivacy,
+          },
+        },
+        auditContext,
+      );
+    }
 
     return {
       video: serialized,
@@ -448,6 +491,21 @@ export class VideoPublishService {
         const message = err instanceof Error ? err.message : 'Unknown publish failure';
         failed.push({ videoId: id, error: message });
         logger.warn({ workspaceId, videoId: id, err }, 'Failed to publish scheduled video');
+        if (this.triggers) {
+          await this.triggers.emitTriggerEventSafe(
+            {
+              workspaceId,
+              eventType: 'video.failed',
+              channelId: video.channelId,
+              data: {
+                videoId: id,
+                error: message,
+                source: 'scheduled_publish',
+              },
+            },
+            auditContext,
+          );
+        }
       }
     }
 

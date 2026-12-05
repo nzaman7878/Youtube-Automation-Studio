@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 65 / 110 (59.1%)
-- **Current Active Phase:** Phase 65 complete. Ready for Phase 66.
+- **Completed:** 66 / 110 (60.0%)
+- **Current Active Phase:** Phase 66 complete. Ready for Phase 67.
 
 ---
 
@@ -94,7 +94,7 @@
 
 ### G. n8n Automation (65–74)
 - [x] ✅ **Phase 65:** n8n deployment + auth hardening
-- [ ] ⬜ **Phase 66:** Backend ↔ n8n webhook contract
+- [x] ✅ **Phase 66:** Backend ↔ n8n webhook contract
 - [ ] ⬜ **Phase 67:** Trigger events (new video, comment, schedule)
 - [ ] ⬜ **Phase 68:** Workflow template library
 - [ ] ⬜ **Phase 69:** Workflow CRUD via n8n API

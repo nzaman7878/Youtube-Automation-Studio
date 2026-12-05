@@ -57,8 +57,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
     }),
   );
 
-  // Request parsing
-  app.use(express.json({ limit: '10mb' }));
+  // Request parsing (retain rawBody buffer for HMAC webhook signature verification)
+  app.use(
+    express.json({
+      limit: '10mb',
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: string }).rawBody = buf.toString('utf8');
+      },
+    }),
+  );
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(cookieParser());
 

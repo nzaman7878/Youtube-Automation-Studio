@@ -114,6 +114,52 @@ export class N8nClientService {
     return isRealApiKey(this.apiKey);
   }
 
+  public getWebhookSecret(): string {
+    return this.webhookSecret;
+  }
+
+  /**
+   * Dispatches a signed webhook POST to `{webhookUrl}/{relativePath}` using configured timeout & fetch transport.
+   */
+  public async postWebhook(
+    relativePath: string,
+    body: unknown,
+    headers: Record<string, string>,
+  ): Promise<{ ok: boolean; status: number; latencyMs: number; responseText: string }> {
+    const cleanPath = relativePath.trim().replace(/^\/+/, '');
+    if (!cleanPath || cleanPath.includes('://') || cleanPath.includes('..')) {
+      throw new BadRequestError('Invalid relative n8n webhook path');
+    }
+
+    const requestHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...headers,
+    };
+
+    if (this.isConfigured() && this.apiKey) {
+      requestHeaders['X-N8N-API-KEY'] = this.apiKey.trim();
+    }
+
+    const targetUrl = `${this.webhookUrl}/${cleanPath}`;
+    const startedAt = Date.now();
+    const serialized = typeof body === 'string' ? body : JSON.stringify(body);
+    const response = await this.fetchFn(targetUrl, {
+      method: 'POST',
+      headers: requestHeaders,
+      body: serialized,
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+
+    const responseText = (await response.text()).slice(0, 500);
+    return {
+      ok: response.ok,
+      status: response.status,
+      latencyMs: Math.max(0, Date.now() - startedAt),
+      responseText,
+    };
+  }
+
   /**
    * Returns redacted n8n auth and deployment hardening metadata (never exposing raw secrets).
    */

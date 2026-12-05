@@ -1,6 +1,7 @@
 export * from './schemas/index.js';
 export * from './config/index.js';
 export * from './rbac/permissions.js';
+export * from './utils/webhook-signature.js';
 
 export const QuotaConstants = {
   DEFAULT_DAILY_QUOTA_LIMIT: 10000,

@@ -7,6 +7,7 @@ import videoRoutes from './video.routes.js';
 import playlistRoutes from './playlist.routes.js';
 import jobRoutes from './job.routes.js';
 import aiRoutes from './ai.routes.js';
+import n8nRoutes from './n8n.routes.js';
 import { config } from '../config.js';
 import { BadRequestError, QuotaExceededError } from '../errors/app-error.js';
 import { z } from 'zod';
@@ -21,6 +22,7 @@ router.use('/videos', videoRoutes);
 router.use('/playlists', playlistRoutes);
 router.use('/jobs', jobRoutes);
 router.use('/ai', aiRoutes);
+router.use('/n8n', n8nRoutes);
 
 // Test routes enabled exclusively in test environment for error middleware verification
 if (config.NODE_ENV === 'test') {

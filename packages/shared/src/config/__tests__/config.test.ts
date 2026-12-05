@@ -118,4 +118,24 @@ describe('Configuration System & Validation', () => {
       expect(validationError.message).toContain('PORT');
     }
   });
+
+  it('rejects dev default n8n secrets and placeholder API keys when NODE_ENV=production', () => {
+    expect(() =>
+      validateConfig({
+        NODE_ENV: 'production',
+      }),
+    ).toThrowError(ConfigValidationError);
+
+    const validProd = validateConfig({
+      NODE_ENV: 'production',
+      N8N_API_KEY: 'prod_n8n_api_key_with_high_entropy_32_chars',
+      N8N_ENCRYPTION_KEY: 'prod_n8n_encryption_key_min_32_chars_long',
+      N8N_WEBHOOK_SECRET: 'prod_n8n_webhook_hmac_secret_min_32_chars',
+      N8N_BASIC_AUTH_PASSWORD: 'prod_strong_basic_password_456',
+    });
+
+    expect(validProd.NODE_ENV).toBe('production');
+    expect(validProd.N8N_BASIC_AUTH_ACTIVE).toBe(true);
+    expect(validProd.N8N_API_BASE_URL).toBe('http://localhost:5678');
+  });
 });

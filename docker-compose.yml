@@ -61,12 +61,14 @@ services:
       - yt-network
 
   # ============================================================================
-  # 3. n8n Visual Automation Engine (Self-Hosted via Docker)
+  # 3. n8n Visual Automation Engine (Self-Hosted & Auth-Hardened via Docker)
   # ============================================================================
   n8n:
-    image: n8nio/n8n:latest
+    image: n8nio/n8n:${N8N_IMAGE_TAG:-1.80.3}
     container_name: yt-studio-n8n
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "${N8N_PORT:-5678}:5678"
     environment:
@@ -75,14 +77,26 @@ services:
       - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
       - WEBHOOK_URL=${N8N_WEBHOOK_URL:-http://localhost:5678/}
       - GENERIC_TIMEZONE=UTC
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:-dev_n8n_encryption_key_min_32_chars_key}
+      - N8N_USER_MANAGEMENT_JWT_SECRET=${N8N_USER_MANAGEMENT_JWT_SECRET:-dev_n8n_user_mgmt_jwt_secret_32_ch}
       - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_SECURE_COOKIE=${N8N_SECURE_COOKIE:-false}
+      - N8N_PUBLIC_API_DISABLED=${N8N_PUBLIC_API_DISABLED:-false}
+      - N8N_PUBLIC_API_SWAGGERUI_DISABLED=${N8N_PUBLIC_API_SWAGGERUI_DISABLED:-true}
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
+      - N8N_RESTRICT_FILE_ACCESS_TO=/home/node/.n8n/storage
+      - NODES_EXCLUDE=["n8n-nodes-base.executeCommand","n8n-nodes-base.readWriteFile","n8n-nodes-base.localFileTrigger"]
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=${EXECUTIONS_DATA_MAX_AGE:-168}
       - N8N_DIAGNOSTICS_ENABLED=false
       - N8N_VERSION_NOTIFICATIONS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
       - N8N_BASIC_AUTH_ACTIVE=${N8N_BASIC_AUTH_ACTIVE:-true}
       - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER:-admin}
       - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD:-admin_n8n_secret_789}
     volumes:
       - n8n_data:/home/node/.n8n
+      - ./infra/n8n:/home/node/.n8n/templates:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:5678/healthz || exit 1"]
       interval: 15s

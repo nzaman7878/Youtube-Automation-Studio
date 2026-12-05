@@ -48,16 +48,51 @@ if (!hasRedisConf) {
 }
 console.log('✓ Redis configured with custom redis.conf');
 
-// Verify n8n Webhook configuration
-const n8nEnv = services.n8n.environment || [];
-const hasWebhookUrl = Array.isArray(n8nEnv)
-  ? n8nEnv.some((e) => e.startsWith('WEBHOOK_URL='))
-  : Boolean(n8nEnv.WEBHOOK_URL);
-if (!hasWebhookUrl) {
-  console.error('FAIL: n8n service missing WEBHOOK_URL environment variable');
+// Verify n8n Webhook & Security Hardening configuration
+const n8nService = services.n8n;
+const n8nImage = String(n8nService.image || '');
+if (!n8nImage || n8nImage.endsWith(':latest')) {
+  console.error('FAIL: n8n image must be pinned instead of using floating :latest tag');
   process.exit(1);
 }
-console.log('✓ n8n configured with WEBHOOK_URL');
+console.log(`✓ n8n image pinned (${n8nImage})`);
+
+const n8nSecurityOpt = n8nService.security_opt || [];
+if (!Array.isArray(n8nSecurityOpt) || !n8nSecurityOpt.includes('no-new-privileges:true')) {
+  console.error('FAIL: n8n service must enable security_opt no-new-privileges:true');
+  process.exit(1);
+}
+console.log('✓ n8n security_opt no-new-privileges:true enabled');
+
+const n8nEnv = n8nService.environment || [];
+const hasEnvKey = (key) =>
+  Array.isArray(n8nEnv)
+    ? n8nEnv.some((e) => String(e).startsWith(`${key}=`))
+    : Boolean(n8nEnv[key]);
+const getEnvLine = (key) =>
+  Array.isArray(n8nEnv)
+    ? String(n8nEnv.find((e) => String(e).startsWith(`${key}=`)) || '')
+    : `${key}=${n8nEnv[key] ?? ''}`;
+
+const requiredN8nEnvKeys = [
+  'WEBHOOK_URL',
+  'N8N_ENCRYPTION_KEY',
+  'N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS',
+  'N8N_BLOCK_ENV_ACCESS_IN_NODE',
+  'N8N_PUBLIC_API_SWAGGERUI_DISABLED',
+  'NODES_EXCLUDE',
+];
+for (const key of requiredN8nEnvKeys) {
+  if (!hasEnvKey(key)) {
+    console.error(`FAIL: n8n service missing hardened environment variable ${key}`);
+    process.exit(1);
+  }
+}
+if (!getEnvLine('NODES_EXCLUDE').includes('executeCommand')) {
+  console.error('FAIL: n8n NODES_EXCLUDE must block n8n-nodes-base.executeCommand');
+  process.exit(1);
+}
+console.log('✓ n8n configured with encryption, permission enforcement, Swagger disabled, and blocked shell/fs nodes');
 
 // Verify Volumes
 const requiredVolumes = ['mongo_data', 'redis_data', 'n8n_data'];

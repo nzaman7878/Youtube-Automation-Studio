@@ -2,9 +2,11 @@ import mongoose, { Schema, type Document, type Model } from 'mongoose';
 import {
   AgentRunStatusEnum,
   AgentType,
+  ApprovalGateStatusEnum,
   VideoPipelineStatus,
   type AgentRunStatus,
   type AgentStepTrace,
+  type ApprovalReviewMetadata,
   type TokenUsage,
 } from '@yt-studio/shared';
 import { toJSONPlugin } from '../database/plugins/toJSON.plugin.js';
@@ -30,6 +32,7 @@ export interface IAgentRunDocument extends Document, SoftDeleteDocument {
   costUsd: number;
   durationMs: number;
   errorMessage?: string;
+  approval?: ApprovalReviewMetadata;
   createdByUserId?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -44,6 +47,24 @@ const AgentStepTraceSubSchema = new Schema<AgentStepTrace>(
     durationMs: { type: Number, min: 0 },
     outputSummary: { type: String, maxlength: 500 },
     error: { type: String, maxlength: 500 },
+  },
+  { _id: false },
+);
+
+const AgentRunApprovalSubSchema = new Schema<ApprovalReviewMetadata>(
+  {
+    status: {
+      type: String,
+      enum: ApprovalGateStatusEnum.options,
+      required: true,
+    },
+    requestedAt: { type: Date },
+    reviewedByUserId: { type: String },
+    reviewedAt: { type: Date },
+    decisionNote: { type: String, maxlength: 1000 },
+    editedOutput: { type: Schema.Types.Mixed },
+    revisionInstructions: { type: String, maxlength: 1500 },
+    resumedRunId: { type: String },
   },
   { _id: false },
 );
@@ -86,6 +107,7 @@ const AgentRunSchema = new Schema<IAgentRunDocument>(
     costUsd: { type: Number, required: true, min: 0, default: 0 },
     durationMs: { type: Number, required: true, min: 0, default: 0 },
     errorMessage: { type: String },
+    approval: { type: AgentRunApprovalSubSchema },
     createdByUserId: { type: String },
   },
   {

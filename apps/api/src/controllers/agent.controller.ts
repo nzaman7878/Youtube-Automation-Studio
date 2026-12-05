@@ -5,11 +5,13 @@ import {
   type ExecuteAgentRunInput,
   type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
+  type ListPendingApprovalsQueryInput,
   type ModerationAgentRequestInput,
   type ReplyDraftRequestInput,
   type ResearchAgentRequestInput,
   type ScriptAgentRequestInput,
   type SeoAgentRequestInput,
+  type SubmitAgentApprovalDecisionInput,
   type ThumbnailBriefRequestInput,
 } from '@yt-studio/shared';
 import { BadRequestError, UnauthorizedError } from '../errors/app-error.js';
@@ -261,6 +263,45 @@ export class AgentController {
         getRequiredParam(req, 'runId', 'Run ID'),
       );
       sendSuccess(res, { run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listPendingApprovals = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ListPendingApprovalsQueryInput>).validatedQuery ?? {
+          page: 1,
+          limit: 20,
+        };
+      const result = await this.service.listPendingApprovals(
+        getWorkspaceContextId(req),
+        query,
+      );
+      sendSuccess(res, result.runs, 200, { pagination: result.pagination });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public submitApprovalDecision = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.service.submitApprovalDecision(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'runId', 'Run ID'),
+        req.body as SubmitAgentApprovalDecisionInput,
+        getAuditContext(req),
+      );
+      sendSuccess(res, result);
     } catch (err) {
       next(err);
     }

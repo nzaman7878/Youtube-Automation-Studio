@@ -4,6 +4,7 @@ import {
   VideoPipelineStatus,
   type AgentRunStatus,
   type AgentStepTrace,
+  type ApprovalReviewMetadata,
   type ListAgentRunsQueryInput,
   type TokenUsage,
 } from '@yt-studio/shared';
@@ -27,7 +28,15 @@ export interface CreateAgentRunRecord {
   costUsd: number;
   durationMs: number;
   errorMessage?: string;
+  approval?: ApprovalReviewMetadata;
   createdByUserId?: string;
+}
+
+export interface UpdateAgentRunApprovalPatch {
+  status: AgentRunStatus;
+  output?: Record<string, unknown>;
+  stepTraces?: AgentStepTrace[];
+  approval: ApprovalReviewMetadata;
 }
 
 export interface IAgentRunRepository {
@@ -40,6 +49,11 @@ export interface IAgentRunRepository {
     workspaceId: string,
     query?: Partial<ListAgentRunsQueryInput>,
   ): Promise<PaginatedResult<IAgentRunDocument>>;
+  updateApprovalDecision?(
+    workspaceId: string,
+    runId: string,
+    patch: UpdateAgentRunApprovalPatch,
+  ): Promise<IAgentRunDocument | null>;
 }
 
 export class AgentRunRepository
@@ -84,6 +98,27 @@ export class AgentRunRepository
       limit: query.limit,
       sort: { createdAt: -1 },
     });
+  }
+
+  public async updateApprovalDecision(
+    workspaceId: string,
+    runId: string,
+    patch: UpdateAgentRunApprovalPatch,
+  ): Promise<IAgentRunDocument | null> {
+    const existing = await this.findByIdInWorkspace(workspaceId, runId);
+    if (!existing) {
+      return null;
+    }
+
+    existing.status = patch.status;
+    if (patch.output !== undefined) {
+      existing.output = patch.output;
+    }
+    if (patch.stepTraces !== undefined) {
+      existing.stepTraces = patch.stepTraces;
+    }
+    existing.approval = patch.approval;
+    return existing.save();
   }
 }
 

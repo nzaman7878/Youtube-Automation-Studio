@@ -12,6 +12,7 @@ import {
   ListAgentMemoriesQuerySchema,
   ListAgentRunsQuerySchema,
   ListAiAuditsQuerySchema,
+  ListPendingApprovalsQuerySchema,
   ListPromptTemplatesQuerySchema,
   ModerationAgentRequestSchema,
   Permission,
@@ -21,6 +22,7 @@ import {
   ScriptAgentRequestSchema,
   SeedPromptsRequestSchema,
   SeoAgentRequestSchema,
+  SubmitAgentApprovalDecisionSchema,
   ThumbnailBriefRequestSchema,
   UpsertChannelBrandVoiceSchema,
 } from '@yt-studio/shared';
@@ -177,6 +179,24 @@ export function createAiRouter(
     workspaceMemberGuard,
     requirePermission(Permission.WORKFLOW_READ),
     agentCtrl.getRun,
+  );
+
+  router.get(
+    '/approvals/pending',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ListPendingApprovalsQuerySchema),
+    agentCtrl.listPendingApprovals,
+  );
+
+  router.post(
+    '/runs/:runId/decision',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_PUBLISH),
+    validateBody(SubmitAgentApprovalDecisionSchema),
+    agentCtrl.submitApprovalDecision,
   );
 
   router.post(

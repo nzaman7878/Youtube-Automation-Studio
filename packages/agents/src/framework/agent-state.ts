@@ -88,6 +88,10 @@ export const BaseAgentGraphStateAnnotation = Annotation.Root({
     reducer: (_prev, next) => next,
     default: () => false,
   }),
+  requireApproval: Annotation<boolean>({
+    reducer: (_prev, next) => next,
+    default: () => false,
+  }),
   approved: Annotation<boolean | undefined>({
     reducer: (_prev, next) => next,
     default: () => undefined,

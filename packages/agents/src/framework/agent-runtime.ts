@@ -100,6 +100,7 @@ export interface ExecuteAgentWorkflowInput {
   stage?: VideoPipelineStatus;
   preferredProvider?: LlmProvider;
   promptVersion?: number;
+  requireApproval?: boolean;
   input: Record<string, unknown>;
 }
 
@@ -159,9 +160,20 @@ export function compileAgentStateGraph(
         version: state.promptVersion,
       });
 
+      const revisionInstructions =
+        typeof state.input['revisionInstructions'] === 'string'
+          ? state.input['revisionInstructions'].trim()
+          : '';
+      const finalRendered = revisionInstructions
+        ? {
+            ...rendered,
+            userPrompt: `${rendered.userPrompt}\n\nHuman Reviewer Revision Instructions: ${revisionInstructions}`,
+          }
+        : rendered;
+
       const finishedAt = nowProvider();
       return {
-        renderedPrompt: rendered,
+        renderedPrompt: finalRendered,
         stepTraces: [
           {
             node: 'prepare_prompt',
@@ -356,10 +368,32 @@ export function compileAgentStateGraph(
     };
   };
 
+  const approvalGateNode = async (
+    _state: BaseAgentGraphState,
+  ): Promise<BaseAgentGraphUpdate> => {
+    const startedAt = nowProvider();
+    const finishedAt = nowProvider();
+    return {
+      awaitingApproval: true,
+      approved: undefined,
+      stepTraces: [
+        {
+          node: 'approval_gate',
+          status: 'COMPLETED',
+          startedAt,
+          finishedAt,
+          durationMs: Math.max(0, finishedAt.getTime() - startedAt.getTime()),
+          outputSummary: 'Paused at human-in-the-loop approval gate',
+        },
+      ],
+    };
+  };
+
   const graph = new StateGraph(BaseAgentGraphStateAnnotation)
     .addNode('prepare_prompt', preparePromptNode)
     .addNode('invoke_llm', invokeLlmNode)
     .addNode('validate_output', validateOutputNode)
+    .addNode('approval_gate', approvalGateNode)
     .addEdge(START, 'prepare_prompt')
     .addConditionalEdges('prepare_prompt', (state) =>
       state.errorMessage ? END : 'invoke_llm',
@@ -368,13 +402,39 @@ export function compileAgentStateGraph(
       state.errorMessage ? END : 'validate_output',
     )
     .addConditionalEdges('validate_output', (state) => {
-      if (state.validationError && state.retryCount <= maxRepairRetries) {
-        return 'invoke_llm';
+      if (state.errorMessage) {
+        return END;
       }
-      return END;
-    });
+      if (state.validationError) {
+        return state.retryCount <= maxRepairRetries ? 'invoke_llm' : END;
+      }
+      return state.requireApproval ? 'approval_gate' : END;
+    })
+    .addEdge('approval_gate', END);
 
   return graph.compile({ checkpointer: checkpointer.saver });
+}
+
+/**
+ * Validates human-edited approval output overrides against an agent definition's Zod schema.
+ */
+export function validateAgentEditedOutput(
+  definition: AgentGraphDefinition,
+  editedOutput: Record<string, unknown>,
+): { valid: true; data: Record<string, unknown> } | { valid: false; error: string } {
+  if (!definition.outputSchema) {
+    return { valid: true, data: editedOutput };
+  }
+  const parsed = definition.outputSchema.safeParse(editedOutput);
+  if (!parsed.success) {
+    return {
+      valid: false,
+      error: parsed.error.errors
+        .map((e) => `${e.path.join('.') || 'output'}: ${e.message}`)
+        .join('; '),
+    };
+  }
+  return { valid: true, data: parsed.data as Record<string, unknown> };
 }
 
 /**
@@ -403,6 +463,7 @@ export async function executeAgentWorkflow(
       stage: input.stage ?? definition.defaultStage,
       preferredProvider: input.preferredProvider,
       promptVersion: input.promptVersion,
+      requireApproval: Boolean(input.requireApproval),
       input: input.input,
       retryCount: 0,
     },

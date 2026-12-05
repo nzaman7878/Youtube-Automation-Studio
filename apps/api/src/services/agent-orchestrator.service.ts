@@ -8,11 +8,13 @@ import {
   type ExecuteAgentRunInput,
   type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
+  type ListPendingApprovalsQueryInput,
   type ModerationAgentRequestInput,
   type ReplyDraftRequestInput,
   type ResearchAgentRequestInput,
   type ScriptAgentRequestInput,
   type SeoAgentRequestInput,
+  type SubmitAgentApprovalDecisionInput,
   type ThumbnailBriefRequestInput,
 } from '@yt-studio/shared';
 import {
@@ -20,11 +22,16 @@ import {
   WorkspaceScopedCheckpointer,
   defaultAgentCheckpointer,
   defaultAgentRegistry,
+  validateAgentEditedOutput,
   type AgentGraphDefinition,
   type PromptResolver,
 } from '@yt-studio/agents';
 import { config } from '../config.js';
-import { NotFoundError } from '../errors/app-error.js';
+import {
+  BadRequestError,
+  ConflictError,
+  NotFoundError,
+} from '../errors/app-error.js';
 import { type IAgentRunDocument } from '../models/agent-run.model.js';
 import {
   agentRunRepository,
@@ -273,6 +280,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
+        requireApproval: input.requireApproval,
         input: hydratedInput,
       },
       {
@@ -301,6 +309,10 @@ export class AgentOrchestratorService {
       costUsd: result.costUsd,
       durationMs: result.durationMs,
       errorMessage: result.errorMessage,
+      approval:
+        result.status === 'AWAITING_APPROVAL'
+          ? { status: 'PENDING', requestedAt: new Date() }
+          : undefined,
       createdByUserId: auditContext?.actorUserId,
     });
 
@@ -349,6 +361,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
+        requireApproval: input.requireApproval,
         input: {
           niche: input.niche,
           audience: input.audience,
@@ -408,6 +421,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
+        requireApproval: input.requireApproval,
         input: {
           topic: input.topic,
           brandVoice: input.brandVoice,
@@ -506,6 +520,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
+        requireApproval: input.requireApproval,
         input: {
           videoTitle: resolvedTitle,
           outline: resolvedOutline,
@@ -621,6 +636,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
+        requireApproval: input.requireApproval,
         input: {
           videoTitle: resolvedTitle,
           primaryKeyword: input.primaryKeyword,
@@ -726,6 +742,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
+        requireApproval: input.requireApproval,
         input: {
           videoTitle: resolvedTitle,
           emotionalHook: resolvedHook,
@@ -783,6 +800,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
+        requireApproval: input.requireApproval,
         input: {
           startDate,
           horizonDays: input.horizonDays,
@@ -829,6 +847,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
+        requireApproval: input.requireApproval,
         input: {
           videoTitle: resolvedVideoTitle,
           authorName: input.authorName,
@@ -915,6 +934,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
+        requireApproval: input.requireApproval,
         input: {
           videoTitle: resolvedVideoTitle,
           authorName: resolvedAuthorName,
@@ -1008,6 +1028,7 @@ export class AgentOrchestratorService {
         threadId: input.threadId,
         preferredProvider: input.preferredProvider,
         promptVersion: input.promptVersion,
+        requireApproval: input.requireApproval,
         input: {
           windowLabel: input.windowLabel,
           focusGoal: input.focusGoal,
@@ -1043,6 +1064,236 @@ export class AgentOrchestratorService {
       throw new NotFoundError('Agent run not found in workspace');
     }
     return serializeRun(doc);
+  }
+
+  public async listPendingApprovals(
+    workspaceId: string,
+    query: Partial<ListPendingApprovalsQueryInput> = {},
+  ): Promise<{
+    runs: SerializedAgentRun[];
+    pagination: { total: number; page: number; limit: number; totalPages: number };
+  }> {
+    return this.listRuns(workspaceId, {
+      ...query,
+      status: 'AWAITING_APPROVAL',
+    });
+  }
+
+  public async submitApprovalDecision(
+    workspaceId: string,
+    runId: string,
+    input: SubmitAgentApprovalDecisionInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<{ run: SerializedAgentRun; revisedRun?: SerializedAgentRun }> {
+    const existing = await this.runRepo.findByIdInWorkspace(workspaceId, runId);
+    if (!existing) {
+      throw new NotFoundError('Agent run not found in workspace');
+    }
+
+    if (existing.status !== 'AWAITING_APPROVAL') {
+      throw new ConflictError(
+        `Agent run '${runId}' is in status '${existing.status}' and is not awaiting approval`,
+      );
+    }
+
+    const def = this.registry.get(existing.agentType);
+    const now = new Date();
+
+    const applyUpdate = async (patch: {
+      status: IAgentRunDocument['status'];
+      output?: Record<string, unknown>;
+      stepTraces: IAgentRunDocument['stepTraces'];
+      approval: NonNullable<IAgentRunDocument['approval']>;
+    }): Promise<IAgentRunDocument> => {
+      if (this.runRepo.updateApprovalDecision) {
+        const updated = await this.runRepo.updateApprovalDecision(workspaceId, runId, patch);
+        if (updated) return updated;
+      }
+      existing.status = patch.status;
+      if (patch.output !== undefined) existing.output = patch.output;
+      existing.stepTraces = patch.stepTraces;
+      existing.approval = patch.approval;
+      return existing;
+    };
+
+    if (input.decision === 'APPROVE') {
+      let nextOutput = existing.output;
+      if (input.editedOutput && def) {
+        const validated = validateAgentEditedOutput(def, input.editedOutput);
+        if (!validated.valid) {
+          throw new BadRequestError(`Edited output failed schema validation: ${validated.error}`);
+        }
+        nextOutput = validated.data;
+      }
+
+      const approvalMeta = {
+        status: 'APPROVED' as const,
+        requestedAt: existing.approval?.requestedAt ?? existing.createdAt,
+        reviewedByUserId: auditContext?.actorUserId,
+        reviewedAt: now,
+        decisionNote: input.note,
+        editedOutput: input.editedOutput,
+      };
+
+      const nextTraces = [
+        ...(existing.stepTraces ?? []),
+        {
+          node: 'human_approval',
+          status: 'COMPLETED' as const,
+          startedAt: now,
+          finishedAt: now,
+          durationMs: 0,
+          outputSummary: input.editedOutput
+            ? 'Approved with human edits'
+            : 'Approved by reviewer',
+        },
+      ];
+
+      const updated = await applyUpdate({
+        status: 'COMPLETED',
+        output: nextOutput,
+        stepTraces: nextTraces,
+        approval: approvalMeta,
+      });
+
+      if (this.memoryService) {
+        await this.memoryService.distillRunMemorySafe({
+          workspaceId,
+          channelId: updated.channelId,
+          videoId: updated.videoId,
+          agentType: updated.agentType,
+          runId: String(updated._id),
+          output: nextOutput,
+        });
+      }
+
+      await this.audit.recordSafe({
+        workspaceId,
+        userId: auditContext?.actorUserId,
+        action: AuditAction.APPROVE,
+        targetType: AuditTarget.WORKFLOW,
+        targetId: String(updated._id),
+        ipAddress: auditContext?.ipAddress,
+        userAgent: auditContext?.userAgent,
+        previousState: { status: 'AWAITING_APPROVAL' },
+        newState: { status: 'COMPLETED', decision: 'APPROVE', note: input.note },
+        metadata: { event: 'AGENT_RUN_APPROVED' },
+      });
+
+      return { run: serializeRun(updated) };
+    }
+
+    if (input.decision === 'REJECT') {
+      const approvalMeta = {
+        status: 'REJECTED' as const,
+        requestedAt: existing.approval?.requestedAt ?? existing.createdAt,
+        reviewedByUserId: auditContext?.actorUserId,
+        reviewedAt: now,
+        decisionNote: input.note,
+      };
+
+      const nextTraces = [
+        ...(existing.stepTraces ?? []),
+        {
+          node: 'human_approval',
+          status: 'FAILED' as const,
+          startedAt: now,
+          finishedAt: now,
+          durationMs: 0,
+          error: input.note ?? 'Rejected by human reviewer',
+        },
+      ];
+
+      const updated = await applyUpdate({
+        status: 'CANCELLED',
+        stepTraces: nextTraces,
+        approval: approvalMeta,
+      });
+
+      await this.audit.recordSafe({
+        workspaceId,
+        userId: auditContext?.actorUserId,
+        action: AuditAction.REJECT,
+        targetType: AuditTarget.WORKFLOW,
+        targetId: String(updated._id),
+        ipAddress: auditContext?.ipAddress,
+        userAgent: auditContext?.userAgent,
+        previousState: { status: 'AWAITING_APPROVAL' },
+        newState: { status: 'CANCELLED', decision: 'REJECT', note: input.note },
+        metadata: { event: 'AGENT_RUN_REJECTED' },
+      });
+
+      return { run: serializeRun(updated) };
+    }
+
+    // REQUEST_REVISION: spawn revised follow-up run on same thread and link resumedRunId
+    const revisedRun = await this.executeRun(
+      workspaceId,
+      {
+        channelId: existing.channelId,
+        videoId: existing.videoId,
+        agentType: existing.agentType,
+        stage: existing.stage,
+        threadId: existing.threadId,
+        requireApproval: true,
+        input: {
+          ...(existing.input ?? {}),
+          revisionInstructions: input.revisionInstructions,
+        },
+      },
+      auditContext,
+    );
+
+    const revisedRunId =
+      typeof revisedRun['id'] === 'string'
+        ? revisedRun['id']
+        : String(revisedRun['_id'] ?? '');
+
+    const updated = await applyUpdate({
+      status: 'CANCELLED',
+      stepTraces: [
+        ...(existing.stepTraces ?? []),
+        {
+          node: 'human_approval',
+          status: 'COMPLETED',
+          startedAt: now,
+          finishedAt: now,
+          durationMs: 0,
+          outputSummary: `Revision requested -> spawned run ${revisedRunId}`,
+        },
+      ],
+      approval: {
+        status: 'REVISION_REQUESTED',
+        requestedAt: existing.approval?.requestedAt ?? existing.createdAt,
+        reviewedByUserId: auditContext?.actorUserId,
+        reviewedAt: now,
+        decisionNote: input.note,
+        revisionInstructions: input.revisionInstructions,
+        resumedRunId: revisedRunId,
+      },
+    });
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.WORKFLOW,
+      targetId: String(updated._id),
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      previousState: { status: 'AWAITING_APPROVAL' },
+      newState: {
+        status: 'CANCELLED',
+        decision: 'REQUEST_REVISION',
+        resumedRunId: revisedRunId,
+      },
+      metadata: { event: 'AGENT_RUN_REVISION_REQUESTED' },
+    });
+
+    return {
+      run: serializeRun(updated),
+      revisedRun,
+    };
   }
 }
 

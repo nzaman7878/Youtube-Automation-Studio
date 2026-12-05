@@ -276,6 +276,7 @@ export const ExecuteAgentRunRequestSchema = z.object({
   threadId: z.string().trim().min(1).max(120).optional(),
   preferredProvider: LlmProviderEnum.optional(),
   promptVersion: z.coerce.number().int().positive().optional(),
+  requireApproval: z.boolean().optional(),
 });
 export type ExecuteAgentRunInput = z.infer<typeof ExecuteAgentRunRequestSchema>;
 
@@ -337,6 +338,7 @@ export const ResearchAgentRequestSchema = z.object({
   threadId: z.string().trim().min(1).max(120).optional(),
   preferredProvider: LlmProviderEnum.optional(),
   promptVersion: z.coerce.number().int().positive().optional(),
+  requireApproval: z.boolean().optional(),
 });
 
 export type ResearchTrendAngle = z.infer<typeof ResearchTrendAngleSchema>;
@@ -381,6 +383,7 @@ export const IdeaAgentRequestSchema = z.object({
   threadId: z.string().trim().min(1).max(120).optional(),
   preferredProvider: LlmProviderEnum.optional(),
   promptVersion: z.coerce.number().int().positive().optional(),
+  requireApproval: z.boolean().optional(),
 });
 
 export type IdeaCandidate = z.infer<typeof IdeaCandidateSchema>;
@@ -459,6 +462,7 @@ export const ScriptAgentRequestSchema = z
     threadId: z.string().trim().min(1).max(120).optional(),
     preferredProvider: LlmProviderEnum.optional(),
     promptVersion: z.coerce.number().int().positive().optional(),
+    requireApproval: z.boolean().optional(),
   })
   .refine(
     (data) => Boolean(data.videoTitle || data.videoId || data.ideaRunId),
@@ -549,6 +553,7 @@ export const SeoAgentRequestSchema = z
     threadId: z.string().trim().min(1).max(120).optional(),
     preferredProvider: LlmProviderEnum.optional(),
     promptVersion: z.coerce.number().int().positive().optional(),
+    requireApproval: z.boolean().optional(),
   })
   .refine(
     (data) => Boolean(data.videoTitle || data.videoId || data.scriptRunId),
@@ -584,6 +589,7 @@ export const ThumbnailBriefRequestSchema = z
     threadId: z.string().trim().min(1).max(120).optional(),
     preferredProvider: LlmProviderEnum.optional(),
     promptVersion: z.coerce.number().int().positive().optional(),
+    requireApproval: z.boolean().optional(),
   })
   .refine(
     (data) =>
@@ -670,6 +676,7 @@ export const ContentCalendarRequestSchema = z.object({
   threadId: z.string().trim().min(1).max(120).optional(),
   preferredProvider: LlmProviderEnum.optional(),
   promptVersion: z.coerce.number().int().positive().optional(),
+  requireApproval: z.boolean().optional(),
 });
 
 export type CalendarPublishSlot = z.infer<typeof CalendarPublishSlotSchema>;
@@ -714,6 +721,7 @@ export const ModerationAgentRequestSchema = z
     threadId: z.string().trim().min(1).max(120).optional(),
     preferredProvider: LlmProviderEnum.optional(),
     promptVersion: z.coerce.number().int().positive().optional(),
+    requireApproval: z.boolean().optional(),
   })
   .refine((data) => Boolean(data.videoTitle || data.videoId), {
     message: 'Either videoTitle or videoId must be provided',
@@ -771,6 +779,7 @@ export const ReplyDraftRequestSchema = z
     threadId: z.string().trim().min(1).max(120).optional(),
     preferredProvider: LlmProviderEnum.optional(),
     promptVersion: z.coerce.number().int().positive().optional(),
+    requireApproval: z.boolean().optional(),
   })
   .refine((data) => Boolean(data.commentText || data.moderationRunId), {
     message: 'Either commentText or moderationRunId must be provided',
@@ -880,6 +889,7 @@ export const AnalyticsInsightRequestSchema = z
     threadId: z.string().trim().min(1).max(120).optional(),
     preferredProvider: LlmProviderEnum.optional(),
     promptVersion: z.coerce.number().int().positive().optional(),
+    requireApproval: z.boolean().optional(),
   })
   .refine(
     (data) =>
@@ -980,3 +990,62 @@ export type ChannelBrandVoiceProfile = z.infer<typeof ChannelBrandVoiceProfileSc
 export type UpsertChannelBrandVoiceInput = z.infer<typeof UpsertChannelBrandVoiceSchema>;
 export type CreateAgentMemoryRequestInput = z.infer<typeof CreateAgentMemoryRequestSchema>;
 export type ListAgentMemoriesQueryInput = z.infer<typeof ListAgentMemoriesQuerySchema>;
+
+export const ApprovalDecisionEnum = z.enum([
+  'APPROVE',
+  'REJECT',
+  'REQUEST_REVISION',
+]);
+export type ApprovalDecision = z.infer<typeof ApprovalDecisionEnum>;
+
+export const ApprovalGateStatusEnum = z.enum([
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+  'REVISION_REQUESTED',
+]);
+export type ApprovalGateStatus = z.infer<typeof ApprovalGateStatusEnum>;
+
+export const ApprovalReviewMetadataSchema = z.object({
+  status: ApprovalGateStatusEnum,
+  requestedAt: z.date().optional(),
+  reviewedByUserId: z.string().trim().min(1).optional(),
+  reviewedAt: z.date().optional(),
+  decisionNote: z.string().trim().max(1000).optional(),
+  editedOutput: z.record(z.unknown()).optional(),
+  revisionInstructions: z.string().trim().max(1500).optional(),
+  resumedRunId: z.string().trim().min(1).optional(),
+});
+
+export const SubmitAgentApprovalDecisionSchema = z
+  .object({
+    decision: ApprovalDecisionEnum,
+    note: z.string().trim().max(1000).optional(),
+    editedOutput: z.record(z.unknown()).optional(),
+    revisionInstructions: z.string().trim().max(1500).optional(),
+  })
+  .refine(
+    (data) =>
+      data.decision !== 'REQUEST_REVISION' ||
+      Boolean(data.revisionInstructions && data.revisionInstructions.trim().length >= 3),
+    {
+      message: 'revisionInstructions (at least 3 characters) is required when requesting revision',
+      path: ['revisionInstructions'],
+    },
+  );
+
+export const ListPendingApprovalsQuerySchema = z.object({
+  agentType: AgentTypeSchema.optional(),
+  channelId: z.string().trim().min(1).optional(),
+  videoId: z.string().trim().min(1).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type ApprovalReviewMetadata = z.infer<typeof ApprovalReviewMetadataSchema>;
+export type SubmitAgentApprovalDecisionInput = z.infer<
+  typeof SubmitAgentApprovalDecisionSchema
+>;
+export type ListPendingApprovalsQueryInput = z.infer<
+  typeof ListPendingApprovalsQuerySchema
+>;

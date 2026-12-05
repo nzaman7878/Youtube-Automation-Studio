@@ -1104,3 +1104,61 @@ export const CheckGuardrailsRequestSchema = z
 export type GuardrailViolation = z.infer<typeof GuardrailViolationSchema>;
 export type GuardrailEvaluationResult = z.infer<typeof GuardrailEvaluationResultSchema>;
 export type CheckGuardrailsRequestInput = z.infer<typeof CheckGuardrailsRequestSchema>;
+
+export const AgentEvalAssertionResultSchema = z.object({
+  assertionId: z.string().trim().min(1).max(80),
+  description: z.string().trim().min(2).max(240),
+  passed: z.boolean(),
+  details: z.string().trim().max(400).optional(),
+});
+
+export const AgentEvalCaseResultSchema = z.object({
+  caseId: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(2).max(160),
+  agentType: AgentTypeSchema,
+  tags: z.array(z.string().trim().min(1).max(40)).default([]),
+  expectedStatus: AgentRunStatusEnum,
+  actualStatus: AgentRunStatusEnum,
+  passed: z.boolean(),
+  score: z.number().min(0).max(100),
+  latencyMs: z.number().nonnegative(),
+  tokenUsage: TokenUsageSchema,
+  costUsd: z.number().nonnegative(),
+  guardrailBlocked: z.boolean(),
+  error: z.string().trim().max(500).optional(),
+  assertions: z.array(AgentEvalAssertionResultSchema).default([]),
+});
+
+export const AgentEvalAgentTypeSummarySchema = z.object({
+  total: z.number().int().nonnegative(),
+  passed: z.number().int().nonnegative(),
+  passRatePercent: z.number().min(0).max(100),
+  averageScore: z.number().min(0).max(100),
+});
+
+export const AgentEvalSuiteSummarySchema = z.object({
+  suiteName: z.string().trim().min(2).max(120),
+  executedAt: z.date(),
+  totalCases: z.number().int().nonnegative(),
+  passedCases: z.number().int().nonnegative(),
+  failedCases: z.number().int().nonnegative(),
+  passRatePercent: z.number().min(0).max(100),
+  averageScore: z.number().min(0).max(100),
+  averageLatencyMs: z.number().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+  totalCostUsd: z.number().nonnegative(),
+  byAgentType: z.record(AgentEvalAgentTypeSummarySchema),
+});
+
+export const RunAgentEvaluationRequestSchema = z.object({
+  agentTypes: z.array(AgentTypeSchema).max(9).optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(15).optional(),
+  includeSafetyCases: z.boolean().default(true),
+  minPassRatePercent: z.coerce.number().min(0).max(100).default(100),
+});
+
+export type AgentEvalAssertionResult = z.infer<typeof AgentEvalAssertionResultSchema>;
+export type AgentEvalCaseResult = z.infer<typeof AgentEvalCaseResultSchema>;
+export type AgentEvalAgentTypeSummary = z.infer<typeof AgentEvalAgentTypeSummarySchema>;
+export type AgentEvalSuiteSummary = z.infer<typeof AgentEvalSuiteSummarySchema>;
+export type RunAgentEvaluationRequestInput = z.infer<typeof RunAgentEvaluationRequestSchema>;

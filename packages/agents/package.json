@@ -17,6 +17,7 @@
     "type-check": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run src",
+    "eval": "node dist/evals/cli.js",
     "clean": "rimraf dist"
   },
   "dependencies": {

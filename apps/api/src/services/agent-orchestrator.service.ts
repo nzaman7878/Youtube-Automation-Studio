@@ -14,6 +14,7 @@ import {
   type ModerationAgentRequestInput,
   type ReplyDraftRequestInput,
   type ResearchAgentRequestInput,
+  type RunAgentEvaluationRequestInput,
   type ScriptAgentRequestInput,
   type SeoAgentRequestInput,
   type SubmitAgentApprovalDecisionInput,
@@ -26,7 +27,9 @@ import {
   defaultAgentRegistry,
   evaluateInputGuardrails,
   evaluateOutputGuardrails,
+  runAgentEvaluationSuite,
   validateAgentEditedOutput,
+  type AgentEvaluationSuiteRunResult,
   type AgentGraphDefinition,
   type PromptResolver,
 } from '@yt-studio/agents';
@@ -1386,6 +1389,44 @@ export class AgentOrchestratorService {
     });
 
     return { evaluation };
+  }
+
+  /**
+   * Executes the deterministic LangGraph multi-agent golden benchmark evaluation harness
+   * scoped to workspace telemetry and records an audit trail entry.
+   */
+  public async runEvaluations(
+    workspaceId: string,
+    input: RunAgentEvaluationRequestInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<AgentEvaluationSuiteRunResult> {
+    const evalResult = await runAgentEvaluationSuite({
+      workspaceId,
+      registry: this.registry,
+      agentTypes: input.agentTypes as AgentType[] | undefined,
+      tags: input.tags,
+      includeSafetyCases: input.includeSafetyCases,
+      minPassRatePercent: input.minPassRatePercent,
+    });
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: evalResult.passedGate ? AuditAction.CREATE : AuditAction.REJECT,
+      targetType: AuditTarget.WORKFLOW,
+      targetId: workspaceId,
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      metadata: {
+        event: 'AGENT_EVAL_SUITE_EXECUTED',
+        passedGate: evalResult.passedGate,
+        totalCases: evalResult.summary.totalCases,
+        passedCases: evalResult.summary.passedCases,
+        passRatePercent: evalResult.summary.passRatePercent,
+      },
+    });
+
+    return evalResult;
   }
 }
 

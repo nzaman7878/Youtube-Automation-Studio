@@ -10,6 +10,7 @@ import {
   type ModerationAgentRequestInput,
   type ReplyDraftRequestInput,
   type ResearchAgentRequestInput,
+  type RunAgentEvaluationRequestInput,
   type ScriptAgentRequestInput,
   type SeoAgentRequestInput,
   type SubmitAgentApprovalDecisionInput,
@@ -317,6 +318,23 @@ export class AgentController {
       const result = await this.service.checkGuardrails(
         getWorkspaceContextId(req),
         req.body as CheckGuardrailsRequestInput,
+        getAuditContext(req),
+      );
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public runEvaluations = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.service.runEvaluations(
+        getWorkspaceContextId(req),
+        req.body as RunAgentEvaluationRequestInput,
         getAuditContext(req),
       );
       sendSuccess(res, result);

@@ -20,6 +20,7 @@ import {
   RenderPromptRequestSchema,
   ReplyDraftRequestSchema,
   ResearchAgentRequestSchema,
+  RunAgentEvaluationRequestSchema,
   ScriptAgentRequestSchema,
   SeedPromptsRequestSchema,
   SeoAgentRequestSchema,
@@ -297,6 +298,15 @@ export function createAiRouter(
     requirePermission(Permission.WORKFLOW_READ),
     validateBody(CheckGuardrailsRequestSchema),
     agentCtrl.checkGuardrails,
+  );
+
+  router.post(
+    '/evals/run',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(RunAgentEvaluationRequestSchema),
+    agentCtrl.runEvaluations,
   );
 
   // Channel Brand Voice Profile & Agent Long-Term Memory endpoints

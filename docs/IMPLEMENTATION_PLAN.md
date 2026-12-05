@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 63 / 110 (57.3%)
-- **Current Active Phase:** Phase 63 complete. Ready for Phase 64.
+- **Completed:** 64 / 110 (58.2%)
+- **Current Active Phase:** Phase 64 complete. Ready for Phase 65.
 
 ---
 
@@ -90,7 +90,7 @@
 - [x] ✅ **Phase 61:** Agent memory + channel brand voice profile
 - [x] ✅ **Phase 62:** Human-in-the-loop approval gates
 - [x] ✅ **Phase 63:** AI guardrails, safety, policy checks
-- [ ] ⬜ **Phase 64:** Agent evaluation harness + tests
+- [x] ✅ **Phase 64:** Agent evaluation harness + tests
 
 ### G. n8n Automation (65–74)
 - [ ] ⬜ **Phase 65:** n8n deployment + auth hardening

@@ -42,3 +42,5 @@ export * from './agents/reply-draft.agent.js';
 export * from './agents/analytics.agent.js';
 export * from './memory/memory-context.js';
 export * from './guardrails/safety-guardrails.js';
+export * from './evals/golden-datasets.js';
+export * from './evals/agent-eval-harness.js';

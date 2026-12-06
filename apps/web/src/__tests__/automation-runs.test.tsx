@@ -67,4 +67,45 @@ describe('Phase 70: In-app n8n Run History & Logs UI', () => {
       screen.getAllByText('Quota Circuit Breaker Escalation').length,
     ).toBeGreaterThanOrEqual(1);
   });
+
+  it('triggers onRetryExecution for FAILED runs and selects the retried execution trace', async () => {
+    const user = userEvent.setup();
+    const onRetryExecution = vi.fn(
+      async (runId: string): Promise<ExecutionRunItemView> => ({
+        id: 'run-retried-103',
+        workflowName: 'Slack Alert & Reply Draft on Flagged Comment',
+        n8nWorkflowId: 'n8n-wf-102',
+        n8nExecutionId: 'exec-5105',
+        retriedFromExecutionId: runId,
+        retryCount: 1,
+        status: 'SUCCEEDED',
+        mode: 'retry',
+        startedAt: '2026-12-06T12:15:00.000Z',
+        durationMs: 280,
+        nodeLogs: [
+          {
+            nodeName: 'Alert Moderation Team in Slack',
+            status: 'SUCCEEDED',
+            executionTimeMs: 280,
+          },
+        ],
+      }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/automation/runs']}>
+        <AutomationRunsPage onRetryExecution={onRetryExecution} />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /exec-5103/i }));
+    const retryBtn = screen.getByRole('button', { name: /Retry Execution/i });
+    await user.click(retryBtn);
+
+    expect(onRetryExecution).toHaveBeenCalledWith('run-demo-102');
+    expect(screen.getByLabelText('Execution Step Logs')).toHaveTextContent(
+      'Execution #exec-5105',
+    );
+    expect(screen.getByLabelText('Execution Step Logs')).toHaveTextContent('(Retry #1)');
+  });
 });

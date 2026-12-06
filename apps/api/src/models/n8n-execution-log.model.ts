@@ -26,6 +26,8 @@ export interface IN8nExecutionLogDocument extends Document, SoftDeleteDocument {
   nodeLogs: N8nExecutionNodeLog[];
   summary?: string;
   errorMessage?: string;
+  retriedFromExecutionId?: string;
+  retryCount: number;
   syncedAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -71,6 +73,8 @@ const N8nExecutionLogSchema = new Schema<IN8nExecutionLogDocument>(
     nodeLogs: { type: [N8nExecutionNodeLogSubSchema], default: [] },
     summary: { type: String, maxlength: 500 },
     errorMessage: { type: String, maxlength: 500 },
+    retriedFromExecutionId: { type: String },
+    retryCount: { type: Number, required: true, min: 0, default: 0 },
     syncedAt: { type: Date, required: true },
   },
   {

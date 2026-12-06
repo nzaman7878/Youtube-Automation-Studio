@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 71 / 110 (64.5%)
-- **Current Active Phase:** Phase 71 complete. Ready for Phase 72.
+- **Completed:** 72 / 110 (65.5%)
+- **Current Active Phase:** Phase 72 (Complete) — Failure handling + replay (ready for Phase 73)
 
 ---
 
@@ -100,7 +100,7 @@
 - [x] ✅ **Phase 69:** Workflow CRUD via n8n API
 - [x] ✅ **Phase 70:** Run history + logs in-app
 - [x] ✅ **Phase 71:** Custom n8n nodes/credentials for the platform
-- [ ] ⬜ **Phase 72:** Failure handling + replay
+- [x] ✅ **Phase 72:** Failure handling + replay
 - [ ] ⬜ **Phase 73:** Workflow versioning and import/export
 - [ ] ⬜ **Phase 74:** `INTEGRATIONS.md` n8n section
 

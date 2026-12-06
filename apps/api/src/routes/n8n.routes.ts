@@ -13,6 +13,9 @@ import {
   ListN8nWorkflowsQuerySchema,
   ListWebhookDeliveriesQuerySchema,
   Permission,
+  ReplayN8nExecutionRequestSchema,
+  ReplayWebhookDeliveryRequestSchema,
+  RetryAllFailedDeliveriesRequestSchema,
   SyncN8nExecutionsRequestSchema,
   UpdateN8nTriggerSubscriptionSchema,
   UpdateN8nWorkflowRequestSchema,
@@ -64,6 +67,24 @@ export function createN8nRouter(
     requirePermission(Permission.WORKFLOW_READ),
     validateQuery(ListWebhookDeliveriesQuerySchema),
     controller.listWebhookDeliveries,
+  );
+
+  router.post(
+    '/webhooks/deliveries/replay-failed',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(RetryAllFailedDeliveriesRequestSchema),
+    controller.replayFailedDeliveries,
+  );
+
+  router.post(
+    '/webhooks/deliveries/:deliveryId/replay',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(ReplayWebhookDeliveryRequestSchema),
+    controller.replayWebhookDelivery,
   );
 
   // Workflow Trigger Subscriptions (new video, comment, schedule)
@@ -223,6 +244,15 @@ export function createN8nRouter(
     workspaceMemberGuard,
     requirePermission(Permission.WORKFLOW_READ),
     controller.getExecution,
+  );
+
+  router.post(
+    '/executions/:executionId/retry',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(ReplayN8nExecutionRequestSchema),
+    controller.retryExecution,
   );
 
   router.get(

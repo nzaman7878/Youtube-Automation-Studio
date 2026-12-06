@@ -26,8 +26,11 @@ export interface IWebhookDeliveryDocument extends Document, SoftDeleteDocument {
   latencyMs?: number;
   signaturePrefix?: string;
   payloadSummary: Record<string, unknown>;
+  payloadData?: Record<string, unknown>;
   responseSnippet?: string;
   errorMessage?: string;
+  replayCount: number;
+  lastReplayedAt?: Date;
   deliveredAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -60,8 +63,11 @@ const WebhookDeliverySchema = new Schema<IWebhookDeliveryDocument>(
     latencyMs: { type: Number, min: 0 },
     signaturePrefix: { type: String, maxlength: 24 },
     payloadSummary: { type: Schema.Types.Mixed, default: () => ({}) },
+    payloadData: { type: Schema.Types.Mixed },
     responseSnippet: { type: String, maxlength: 500 },
     errorMessage: { type: String, maxlength: 500 },
+    replayCount: { type: Number, required: true, min: 0, default: 0 },
+    lastReplayedAt: { type: Date },
     deliveredAt: { type: Date },
   },
   {

@@ -25,6 +25,8 @@ export interface UpsertN8nExecutionLogRecord {
   nodeLogs: N8nExecutionNodeLog[];
   summary?: string;
   errorMessage?: string;
+  retriedFromExecutionId?: string;
+  retryCount?: number;
   syncedAt: Date;
 }
 

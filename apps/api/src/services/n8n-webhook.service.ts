@@ -9,9 +9,13 @@ import {
   type DispatchN8nWebhookRequestInput,
   type ListWebhookDeliveriesQueryInput,
   type N8nWebhookPayload,
+  type ReplayWebhookDeliveryRequestInput,
+  type RetryAllFailedDeliveriesRequestInput,
+  type WebhookEventType,
 } from '@yt-studio/shared';
 import {
   BadRequestError,
+  ConflictError,
   NotFoundError,
   UnauthorizedError,
 } from '../errors/app-error.js';
@@ -52,6 +56,36 @@ export interface InboundWebhookAck {
   receivedAt: string;
 }
 
+export interface BatchReplayWebhookOutcome {
+  attempted: number;
+  succeeded: number;
+  failed: number;
+  results: SerializedWebhookDelivery[];
+}
+
+interface SignedDeliveryAttemptOutcome {
+  signedPayload: N8nWebhookPayload;
+  signaturePrefix: string;
+  status: 'DELIVERED' | 'FAILED';
+  attempts: number;
+  httpStatus?: number;
+  latencyMs?: number;
+  responseSnippet?: string;
+  errorMessage?: string;
+  retryDelaysMs: number[];
+}
+
+function isTransientDeliveryFailure(
+  httpStatus?: number,
+  threw?: boolean,
+): boolean {
+  if (threw || httpStatus === undefined) return true;
+  return httpStatus === 429 || httpStatus >= 500;
+}
+
+const defaultSleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
 /**
  * Orchestrates signed outbound webhooks to n8n and cryptographically verified,
  * idempotent inbound webhook callbacks from n8n back into YT Automation Studio.
@@ -61,81 +95,155 @@ export class N8nWebhookService {
   private readonly deliveryRepo: IWebhookDeliveryRepository;
   private readonly workspaceRepo: IWorkspaceRepository;
   private readonly audit: IAuditService;
+  private readonly sleepFn: (ms: number) => Promise<void>;
+  private readonly defaultMaxRetries: number;
+  private readonly baseRetryDelayMs: number;
 
   constructor(deps?: {
     client?: N8nClientService;
     deliveryRepo?: IWebhookDeliveryRepository;
     workspaceRepo?: IWorkspaceRepository;
     audit?: IAuditService;
+    sleepFn?: (ms: number) => Promise<void>;
+    defaultMaxRetries?: number;
+    baseRetryDelayMs?: number;
   }) {
     this.client = deps?.client ?? n8nClientService;
     this.deliveryRepo = deps?.deliveryRepo ?? webhookDeliveryRepository;
     this.workspaceRepo = deps?.workspaceRepo ?? workspaceRepository;
     this.audit = deps?.audit ?? auditService;
+    this.sleepFn = deps?.sleepFn ?? defaultSleep;
+    this.defaultMaxRetries = deps?.defaultMaxRetries ?? 2;
+    this.baseRetryDelayMs =
+      deps?.baseRetryDelayMs ?? (process.env['NODE_ENV'] === 'test' ? 1 : 250);
   }
 
-  /**
-   * Builds a canonical `N8nWebhookPayload`, signs `${timestamp}.${jsonBody}` with HMAC-SHA256,
-   * delivers it to n8n, and records the delivery attempt in MongoDB.
-   */
-  public async dispatchOutboundEvent(
-    workspaceId: string,
-    input: DispatchN8nWebhookRequestInput,
-    auditContext?: WorkspaceAuditContext,
-  ): Promise<DispatchWebhookOutcome> {
-    const eventId = crypto.randomUUID();
-    const timestamp = new Date().toISOString();
-    const unsignedEnvelope = {
-      eventId,
-      eventType: input.eventType,
-      workspaceId,
-      ...(input.channelId ? { channelId: input.channelId } : {}),
-      data: input.data ?? {},
-      timestamp,
-    };
+  private async attemptSignedDelivery(params: {
+    workspaceId: string;
+    channelId?: string;
+    eventId: string;
+    eventType: WebhookEventType;
+    webhookPath: string;
+    data: Record<string, unknown>;
+    maxRetries: number;
+  }): Promise<SignedDeliveryAttemptOutcome> {
+    const totalAttempts = Math.max(1, params.maxRetries + 1);
+    const retryDelaysMs: number[] = [];
 
-    const rawBody = JSON.stringify(unsignedEnvelope);
-    const signature = signWebhookPayload({
-      secret: this.client.getWebhookSecret(),
-      timestamp,
-      body: rawBody,
-    });
-
-    const signedPayload: N8nWebhookPayload = {
-      ...unsignedEnvelope,
-      signature,
-    };
-
-    const headers: Record<string, string> = {
-      [N8N_WEBHOOK_HEADERS.SIGNATURE]: signature,
-      [N8N_WEBHOOK_HEADERS.TIMESTAMP]: timestamp,
-      [N8N_WEBHOOK_HEADERS.EVENT_ID]: eventId,
-      [N8N_WEBHOOK_HEADERS.WORKSPACE_ID]: workspaceId,
-    };
-
+    let signedPayload!: N8nWebhookPayload;
+    let signaturePrefix = '';
     let status: 'DELIVERED' | 'FAILED' = 'FAILED';
     let httpStatus: number | undefined;
     let latencyMs: number | undefined;
     let responseSnippet: string | undefined;
     let errorMessage: string | undefined;
+    let attempts = 0;
 
-    try {
-      const res = await this.client.postWebhook(
-        input.webhookPath,
-        unsignedEnvelope,
-        headers,
-      );
-      httpStatus = res.status;
-      latencyMs = res.latencyMs;
-      responseSnippet = res.responseText || undefined;
-      if (res.ok) {
-        status = 'DELIVERED';
-      } else {
-        errorMessage = `n8n webhook target returned HTTP ${res.status}`;
+    for (let attempt = 1; attempt <= totalAttempts; attempt += 1) {
+      attempts = attempt;
+      if (attempt > 1) {
+        const delayMs = this.baseRetryDelayMs * 2 ** (attempt - 2);
+        retryDelaysMs.push(delayMs);
+        await this.sleepFn(delayMs);
       }
-    } catch (err) {
-      errorMessage = err instanceof Error ? err.message : String(err);
+
+      const timestamp = new Date().toISOString();
+      const unsignedEnvelope = {
+        eventId: params.eventId,
+        eventType: params.eventType,
+        workspaceId: params.workspaceId,
+        ...(params.channelId ? { channelId: params.channelId } : {}),
+        data: params.data,
+        timestamp,
+      };
+
+      const rawBody = JSON.stringify(unsignedEnvelope);
+      const signature = signWebhookPayload({
+        secret: this.client.getWebhookSecret(),
+        timestamp,
+        body: rawBody,
+      });
+
+      signedPayload = {
+        ...unsignedEnvelope,
+        signature,
+      };
+      signaturePrefix = signature.slice(0, 18);
+
+      const headers: Record<string, string> = {
+        [N8N_WEBHOOK_HEADERS.SIGNATURE]: signature,
+        [N8N_WEBHOOK_HEADERS.TIMESTAMP]: timestamp,
+        [N8N_WEBHOOK_HEADERS.EVENT_ID]: params.eventId,
+        [N8N_WEBHOOK_HEADERS.WORKSPACE_ID]: params.workspaceId,
+      };
+
+      let threw = false;
+      httpStatus = undefined;
+      latencyMs = undefined;
+      responseSnippet = undefined;
+      errorMessage = undefined;
+
+      try {
+        const res = await this.client.postWebhook(
+          params.webhookPath,
+          unsignedEnvelope,
+          headers,
+        );
+        httpStatus = res.status;
+        latencyMs = res.latencyMs;
+        responseSnippet = res.responseText || undefined;
+        if (res.ok) {
+          status = 'DELIVERED';
+          break;
+        }
+        errorMessage = `n8n webhook target returned HTTP ${res.status}`;
+      } catch (err) {
+        threw = true;
+        errorMessage = err instanceof Error ? err.message : String(err);
+      }
+
+      if (!isTransientDeliveryFailure(httpStatus, threw)) {
+        break;
+      }
     }
+
+    return {
+      signedPayload,
+      signaturePrefix,
+      status,
+      attempts,
+      httpStatus,
+      latencyMs,
+      responseSnippet,
+      errorMessage: errorMessage?.slice(0, 500),
+      retryDelaysMs,
+    };
+  }
+
+  /**
+   * Builds a canonical `N8nWebhookPayload`, signs `${timestamp}.${jsonBody}` with HMAC-SHA256,
+   * delivers it to n8n with bounded exponential-backoff retries for transient failures,
+   * and records the delivery attempt in MongoDB.
+   */
+  public async dispatchOutboundEvent(
+    workspaceId: string,
+    input: DispatchN8nWebhookRequestInput,
+    auditContext?: WorkspaceAuditContext,
+    options?: { maxRetries?: number },
+  ): Promise<DispatchWebhookOutcome> {
+    const eventId = crypto.randomUUID();
+    const maxRetries = Math.max(0, options?.maxRetries ?? this.defaultMaxRetries);
+    const dataPayload = input.data ?? {};
+
+    const outcome = await this.attemptSignedDelivery({
+      workspaceId,
+      channelId: input.channelId,
+      eventId,
+      eventType: input.eventType,
+      webhookPath: input.webhookPath,
+      data: dataPayload,
+      maxRetries,
+    });
 
     const doc = await this.deliveryRepo.createDelivery({
       workspaceId,
@@ -144,23 +252,25 @@ export class N8nWebhookService {
       eventId,
       eventType: input.eventType,
       targetPath: input.webhookPath,
-      status,
-      httpStatus,
-      attempts: 1,
-      latencyMs,
-      signaturePrefix: signature.slice(0, 18),
+      status: outcome.status,
+      httpStatus: outcome.httpStatus,
+      attempts: outcome.attempts,
+      latencyMs: outcome.latencyMs,
+      signaturePrefix: outcome.signaturePrefix,
       payloadSummary: {
-        dataKeys: Object.keys(input.data ?? {}),
+        dataKeys: Object.keys(dataPayload),
       },
-      responseSnippet,
-      errorMessage: errorMessage?.slice(0, 500),
-      deliveredAt: status === 'DELIVERED' ? new Date() : undefined,
+      payloadData: dataPayload,
+      replayCount: 0,
+      responseSnippet: outcome.responseSnippet,
+      errorMessage: outcome.errorMessage,
+      deliveredAt: outcome.status === 'DELIVERED' ? new Date() : undefined,
     });
 
     await this.audit.recordSafe({
       workspaceId,
       userId: auditContext?.actorUserId,
-      action: status === 'DELIVERED' ? AuditAction.CREATE : AuditAction.REJECT,
+      action: outcome.status === 'DELIVERED' ? AuditAction.CREATE : AuditAction.REJECT,
       targetType: AuditTarget.WORKFLOW,
       targetId: String(doc._id),
       ipAddress: auditContext?.ipAddress,
@@ -169,13 +279,16 @@ export class N8nWebhookService {
         event: 'N8N_WEBHOOK_DISPATCHED',
         eventType: input.eventType,
         eventId,
-        status,
-        httpStatus,
+        targetPath: input.webhookPath,
+        status: outcome.status,
+        httpStatus: outcome.httpStatus,
+        attempts: outcome.attempts,
+        retryDelaysMs: outcome.retryDelaysMs,
       },
     });
 
     return {
-      payload: signedPayload,
+      payload: outcome.signedPayload,
       delivery: serializeDelivery(doc),
     };
   }
@@ -339,6 +452,166 @@ export class N8nWebhookService {
         limit: page.limit,
         totalPages: page.totalPages,
       },
+    };
+  }
+
+  /**
+   * Re-signs and replays a previously failed OUTBOUND webhook delivery in the same workspace.
+   */
+  public async replayDelivery(
+    workspaceId: string,
+    deliveryId: string,
+    input: ReplayWebhookDeliveryRequestInput = {},
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<DispatchWebhookOutcome> {
+    if (
+      !this.deliveryRepo.findByIdInWorkspace ||
+      !this.deliveryRepo.recordReplayResult
+    ) {
+      throw new BadRequestError(
+        'Webhook delivery repository does not support replay operations',
+      );
+    }
+
+    const existing = await this.deliveryRepo.findByIdInWorkspace(
+      workspaceId,
+      deliveryId,
+    );
+    if (!existing) {
+      throw new NotFoundError('Webhook delivery not found');
+    }
+
+    if (existing.direction !== 'OUTBOUND') {
+      throw new BadRequestError('Only OUTBOUND webhook deliveries can be replayed');
+    }
+
+    if (existing.status === 'DELIVERED') {
+      throw new ConflictError(
+        'Webhook delivery has already succeeded and cannot be replayed',
+      );
+    }
+
+    const targetPath =
+      input.webhookPath?.trim() ||
+      existing.targetPath ||
+      'webhook/yt-studio-events';
+    const dataPayload = existing.payloadData ?? {};
+    const maxRetries = Math.max(0, input.maxRetries ?? 0);
+
+    const outcome = await this.attemptSignedDelivery({
+      workspaceId,
+      channelId: existing.channelId,
+      eventId: existing.eventId,
+      eventType: existing.eventType as WebhookEventType,
+      webhookPath: targetPath,
+      data: dataPayload,
+      maxRetries,
+    });
+
+    const now = new Date();
+    const updated = await this.deliveryRepo.recordReplayResult(
+      workspaceId,
+      deliveryId,
+      {
+        status: outcome.status,
+        targetPath,
+        httpStatus: outcome.httpStatus,
+        attemptIncrement: outcome.attempts,
+        latencyMs: outcome.latencyMs,
+        signaturePrefix: outcome.signaturePrefix,
+        responseSnippet: outcome.responseSnippet,
+        errorMessage: outcome.errorMessage ?? '',
+        deliveredAt:
+          outcome.status === 'DELIVERED' ? now : existing.deliveredAt,
+        lastReplayedAt: now,
+      },
+    );
+
+    if (!updated) {
+      throw new NotFoundError('Webhook delivery not found');
+    }
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.WORKFLOW,
+      targetId: String(updated._id),
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      metadata: {
+        event: 'N8N_WEBHOOK_REPLAYED',
+        eventId: existing.eventId,
+        targetPath,
+        status: outcome.status,
+        httpStatus: outcome.httpStatus,
+        replayCount: updated.replayCount,
+      },
+    });
+
+    return {
+      payload: outcome.signedPayload,
+      delivery: serializeDelivery(updated),
+    };
+  }
+
+  /**
+   * Replays all failed OUTBOUND webhook deliveries in the workspace (bounded by `limit`).
+   */
+  public async replayAllFailedDeliveries(
+    workspaceId: string,
+    input: Partial<RetryAllFailedDeliveriesRequestInput> = {},
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<BatchReplayWebhookOutcome> {
+    const page = await this.deliveryRepo.listByWorkspace(workspaceId, {
+      direction: 'OUTBOUND',
+      status: 'FAILED',
+      ...(input.eventType ? { eventType: input.eventType } : {}),
+      page: 1,
+      limit: input.limit ?? 25,
+    });
+
+    const results: SerializedWebhookDelivery[] = [];
+    let succeeded = 0;
+    let failed = 0;
+
+    for (const candidate of page.data) {
+      const outcome = await this.replayDelivery(
+        workspaceId,
+        String(candidate._id),
+        { maxRetries: input.maxRetries ?? 0 },
+        auditContext,
+      );
+      results.push(outcome.delivery);
+      if (outcome.delivery['status'] === 'DELIVERED') {
+        succeeded += 1;
+      } else {
+        failed += 1;
+      }
+    }
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.WORKFLOW,
+      targetId: workspaceId,
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      metadata: {
+        event: 'N8N_WEBHOOK_BATCH_REPLAYED',
+        attempted: page.data.length,
+        succeeded,
+        failed,
+        eventType: input.eventType,
+      },
+    });
+
+    return {
+      attempted: page.data.length,
+      succeeded,
+      failed,
+      results,
     };
   }
 }

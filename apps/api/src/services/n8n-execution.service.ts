@@ -5,10 +5,11 @@ import {
   type N8nExecutionMode,
   type N8nExecutionNodeLog,
   type N8nExecutionStatus,
+  type ReplayN8nExecutionRequestInput,
   type SyncN8nExecutionsRequestInput,
 } from '@yt-studio/shared';
 import { redactSensitiveTokens } from '@yt-studio/agents';
-import { N8nApiError, NotFoundError } from '../errors/app-error.js';
+import { ConflictError, N8nApiError, NotFoundError } from '../errors/app-error.js';
 import { type IN8nExecutionLogDocument } from '../models/n8n-execution-log.model.js';
 import {
   n8nExecutionLogRepository,
@@ -338,6 +339,113 @@ export class N8nExecutionService {
     }
 
     return serializeExecution(existing);
+  }
+
+  /**
+   * Triggers an upstream n8n execution retry for a FAILED or CANCELED execution log
+   * and persists a linked retry execution log with `retriedFromExecutionId` and `retryCount`.
+   */
+  public async retryExecution(
+    workspaceId: string,
+    executionId: string,
+    input: ReplayN8nExecutionRequestInput = {},
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<SerializedN8nExecutionLog> {
+    const existing = await this.execRepo.findByIdInWorkspace(workspaceId, executionId);
+    if (!existing) {
+      throw new NotFoundError('Execution log not found');
+    }
+
+    if (existing.status !== 'FAILED' && existing.status !== 'CANCELED') {
+      throw new ConflictError(
+        `Execution cannot be retried from status ${existing.status}`,
+      );
+    }
+
+    const res = await this.client.request<
+      | UpstreamN8nExecutionDto
+      | { data?: UpstreamN8nExecutionDto | { id?: string | number; retried?: boolean } }
+    >(
+      `/api/v1/executions/${encodeURIComponent(existing.n8nExecutionId)}/retry`,
+      {
+        method: 'POST',
+        requireApiKey: true,
+        body:
+          input.loadWorkflow !== undefined
+            ? { loadWorkflow: input.loadWorkflow }
+            : {},
+      },
+    );
+
+    if (!res.ok) {
+      throw new N8nApiError(
+        res.errorText || `n8n execution retry failed (${res.status})`,
+      );
+    }
+
+    const payload =
+      res.data && typeof res.data === 'object' && 'data' in res.data && res.data.data
+        ? (res.data.data as UpstreamN8nExecutionDto)
+        : (res.data as UpstreamN8nExecutionDto | undefined);
+
+    const newN8nExecutionId =
+      payload?.id !== undefined && String(payload.id).trim().length > 0
+        ? String(payload.id)
+        : `${existing.n8nExecutionId}-retry-${Date.now()}`;
+
+    const nextRetryCount = (existing.retryCount ?? 0) + 1;
+    const startedAt = payload?.startedAt ? new Date(payload.startedAt) : new Date();
+    const finishedAt = payload?.stoppedAt ? new Date(payload.stoppedAt) : undefined;
+    const durationMs = finishedAt
+      ? Math.max(0, finishedAt.getTime() - startedAt.getTime())
+      : undefined;
+    const { nodeLogs, errorMessage } = payload
+      ? extractNodeLogs(payload)
+      : { nodeLogs: [] as N8nExecutionNodeLog[], errorMessage: undefined };
+    const status =
+      payload?.status !== undefined || payload?.finished !== undefined
+        ? mapUpstreamExecutionStatus(payload.status, payload.finished)
+        : 'RUNNING';
+
+    const saved = await this.execRepo.upsertExecutionLog({
+      workspaceId,
+      workflowId: existing.workflowId,
+      n8nWorkflowId: existing.n8nWorkflowId,
+      workflowName: existing.workflowName,
+      n8nExecutionId: newN8nExecutionId,
+      retriedFromExecutionId: String(existing._id),
+      retryCount: nextRetryCount,
+      status,
+      mode: normalizeMode(payload?.mode ?? 'retry'),
+      startedAt,
+      finishedAt,
+      durationMs,
+      nodeLogs,
+      summary: `${existing.workflowName}: ${status} (retry #${nextRetryCount} of #${existing.n8nExecutionId})`,
+      errorMessage,
+      syncedAt: new Date(),
+    });
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.WORKFLOW,
+      targetId: String(saved._id),
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      metadata: {
+        event: 'N8N_EXECUTION_RETRIED',
+        sourceExecutionId: String(existing._id),
+        sourceN8nExecutionId: existing.n8nExecutionId,
+        newExecutionId: String(saved._id),
+        newN8nExecutionId,
+        retryCount: nextRetryCount,
+        loadWorkflow: input.loadWorkflow,
+      },
+    });
+
+    return serializeExecution(saved);
   }
 }
 

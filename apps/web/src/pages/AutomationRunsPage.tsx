@@ -32,6 +32,8 @@ export interface ExecutionRunItemView {
   workflowName: string;
   n8nWorkflowId: string;
   n8nExecutionId: string;
+  retriedFromExecutionId?: string;
+  retryCount?: number;
   status: ExecutionStatusView;
   mode: string;
   startedAt: string;
@@ -85,6 +87,7 @@ export const DEFAULT_DEMO_EXECUTION_RUNS: readonly ExecutionRunItemView[] = [
 export interface AutomationRunsPageProps {
   initialRuns?: readonly ExecutionRunItemView[];
   onRefreshSync?: () => Promise<ExecutionRunItemView[]>;
+  onRetryExecution?: (runId: string) => Promise<ExecutionRunItemView | void>;
 }
 
 const STATUS_BADGES: Record<ExecutionStatusView, string> = {
@@ -99,12 +102,14 @@ const STATUS_BADGES: Record<ExecutionStatusView, string> = {
 export const AutomationRunsPage: React.FC<AutomationRunsPageProps> = ({
   initialRuns = DEFAULT_DEMO_EXECUTION_RUNS,
   onRefreshSync,
+  onRetryExecution,
 }) => {
   const [runs, setRuns] = useState<readonly ExecutionRunItemView[]>(initialRuns);
   const [statusFilter, setStatusFilter] = useState<'ALL' | ExecutionStatusView>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRunId, setSelectedRunId] = useState<string>(initialRuns[0]?.id ?? '');
   const [isSyncing, setIsSyncing] = useState(false);
+  const [retryingRunId, setRetryingRunId] = useState<string | null>(null);
 
   const filteredRuns = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -146,6 +151,20 @@ export const AutomationRunsPage: React.FC<AutomationRunsPageProps> = ({
       }
     } finally {
       setIsSyncing(false);
+    }
+  };
+
+  const handleRetryClick = async (runId: string) => {
+    if (!onRetryExecution) return;
+    setRetryingRunId(runId);
+    try {
+      const retried = await onRetryExecution(runId);
+      if (retried) {
+        setRuns((prev) => [retried, ...prev]);
+        setSelectedRunId(retried.id);
+      }
+    } finally {
+      setRetryingRunId(null);
     }
   };
 
@@ -314,11 +333,36 @@ export const AutomationRunsPage: React.FC<AutomationRunsPageProps> = ({
               <p className="text-sm text-studio-text-muted">Select an execution to inspect logs.</p>
             ) : (
               <div className="space-y-4">
-                <div className="space-y-1">
-                  <div className="text-xs font-mono text-studio-text-muted">
-                    Execution #{activeRun.n8nExecutionId}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="text-xs font-mono text-studio-text-muted">
+                      Execution #{activeRun.n8nExecutionId}
+                      {activeRun.retryCount !== undefined && activeRun.retryCount > 0 && (
+                        <span className="ml-2 text-studio-accent-amber">
+                          (Retry #{activeRun.retryCount})
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-semibold text-base">{activeRun.workflowName}</div>
                   </div>
-                  <div className="font-semibold text-base">{activeRun.workflowName}</div>
+
+                  {activeRun.status === 'FAILED' && onRetryExecution && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRetryClick(activeRun.id)}
+                      disabled={retryingRunId === activeRun.id}
+                      className="shrink-0 inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-studio-accent-red/15 hover:bg-studio-accent-red/25 border border-studio-border-accent text-xs font-semibold text-studio-accent-red transition-colors disabled:opacity-60"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${
+                          retryingRunId === activeRun.id ? 'animate-spin' : ''
+                        }`}
+                      />
+                      <span>
+                        {retryingRunId === activeRun.id ? 'Retrying...' : 'Retry Execution'}
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 {activeRun.errorMessage && (

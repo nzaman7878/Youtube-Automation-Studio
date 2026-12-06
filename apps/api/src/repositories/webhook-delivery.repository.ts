@@ -25,13 +25,33 @@ export interface CreateWebhookDeliveryRecord {
   latencyMs?: number;
   signaturePrefix?: string;
   payloadSummary: Record<string, unknown>;
+  payloadData?: Record<string, unknown>;
+  responseSnippet?: string;
+  errorMessage?: string;
+  replayCount?: number;
+  lastReplayedAt?: Date;
+  deliveredAt?: Date;
+}
+
+export interface UpdateWebhookDeliveryReplayPatch {
+  status: WebhookDeliveryStatus;
+  targetPath?: string;
+  httpStatus?: number;
+  attemptIncrement?: number;
+  latencyMs?: number;
+  signaturePrefix?: string;
   responseSnippet?: string;
   errorMessage?: string;
   deliveredAt?: Date;
+  lastReplayedAt: Date;
 }
 
 export interface IWebhookDeliveryRepository {
   createDelivery(data: CreateWebhookDeliveryRecord): Promise<IWebhookDeliveryDocument>;
+  findByIdInWorkspace?(
+    workspaceId: string,
+    deliveryId: string,
+  ): Promise<IWebhookDeliveryDocument | null>;
   findByEventId(
     workspaceId: string,
     direction: WebhookDeliveryDirection,
@@ -41,6 +61,11 @@ export interface IWebhookDeliveryRepository {
     workspaceId: string,
     query?: Partial<ListWebhookDeliveriesQueryInput>,
   ): Promise<PaginatedResult<IWebhookDeliveryDocument>>;
+  recordReplayResult?(
+    workspaceId: string,
+    deliveryId: string,
+    patch: UpdateWebhookDeliveryReplayPatch,
+  ): Promise<IWebhookDeliveryDocument | null>;
 }
 
 export class WebhookDeliveryRepository
@@ -57,8 +82,36 @@ export class WebhookDeliveryRepository
     return this.create({
       ...data,
       attempts: data.attempts ?? 1,
+      replayCount: data.replayCount ?? 0,
       isDeleted: false,
     });
+  }
+
+  public async findByIdInWorkspace(
+    workspaceId: string,
+    deliveryId: string,
+  ): Promise<IWebhookDeliveryDocument | null> {
+    return this.model
+      .findOne({ _id: deliveryId, workspaceId, isDeleted: false })
+      .exec();
+  }
+
+  public async recordReplayResult(
+    workspaceId: string,
+    deliveryId: string,
+    patch: UpdateWebhookDeliveryReplayPatch,
+  ): Promise<IWebhookDeliveryDocument | null> {
+    const { attemptIncrement = 1, ...setFields } = patch;
+    return this.model
+      .findOneAndUpdate(
+        { _id: deliveryId, workspaceId, isDeleted: false },
+        {
+          $set: setFields,
+          $inc: { attempts: attemptIncrement, replayCount: 1 },
+        },
+        { new: true },
+      )
+      .exec();
   }
 
   public async findByEventId(

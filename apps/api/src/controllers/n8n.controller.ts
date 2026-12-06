@@ -15,6 +15,9 @@ import {
   type ListN8nTriggerSubscriptionsQueryInput,
   type ListN8nWorkflowsQueryInput,
   type ListWebhookDeliveriesQueryInput,
+  type ReplayN8nExecutionRequestInput,
+  type ReplayWebhookDeliveryRequestInput,
+  type RetryAllFailedDeliveriesRequestInput,
   type SyncN8nExecutionsRequestInput,
   type UpdateN8nTriggerSubscriptionInput,
   type UpdateN8nWorkflowRequestInput,
@@ -212,6 +215,41 @@ export class N8nController {
         query,
       );
       sendSuccess(res, result.deliveries, 200, { pagination: result.pagination });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public replayWebhookDelivery = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const outcome = await this.webhooks.replayDelivery(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'deliveryId', 'Delivery ID'),
+        (req.body ?? {}) as ReplayWebhookDeliveryRequestInput,
+        getAuditContext(req),
+      );
+      sendSuccess(res, outcome, outcome.delivery['status'] === 'DELIVERED' ? 200 : 202);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public replayFailedDeliveries = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.webhooks.replayAllFailedDeliveries(
+        getWorkspaceContextId(req),
+        (req.body ?? {}) as RetryAllFailedDeliveriesRequestInput,
+        getAuditContext(req),
+      );
+      sendSuccess(res, result);
     } catch (err) {
       next(err);
     }
@@ -570,6 +608,24 @@ export class N8nController {
         getWorkspaceContextId(req),
         getRequiredParam(req, 'executionId', 'Execution ID'),
         { refreshRemote },
+      );
+      sendSuccess(res, { execution });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public retryExecution = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const execution = await this.executions.retryExecution(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'executionId', 'Execution ID'),
+        (req.body ?? {}) as ReplayN8nExecutionRequestInput,
+        getAuditContext(req),
       );
       sendSuccess(res, { execution });
     } catch (err) {

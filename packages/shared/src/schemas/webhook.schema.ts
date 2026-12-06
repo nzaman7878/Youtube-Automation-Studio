@@ -355,6 +355,27 @@ export const ListN8nCredentialsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const ReplayWebhookDeliveryRequestSchema = z
+  .object({
+    webhookPath: z.string().trim().min(1).max(200).optional(),
+    maxRetries: z.coerce.number().int().min(0).max(5).optional(),
+  })
+  .strict();
+
+export const RetryAllFailedDeliveriesRequestSchema = z
+  .object({
+    eventType: WebhookEventTypeSchema.optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    maxRetries: z.coerce.number().int().min(0).max(5).optional(),
+  })
+  .strict();
+
+export const ReplayN8nExecutionRequestSchema = z
+  .object({
+    loadWorkflow: z.boolean().optional(),
+  })
+  .strict();
+
 export type N8nCredentialType = z.infer<typeof N8nCredentialTypeEnum>;
 export type CreateN8nCredentialRequestInput = z.infer<
   typeof CreateN8nCredentialRequestSchema
@@ -366,3 +387,10 @@ export type WebhookDeliveryDirection = z.infer<typeof WebhookDeliveryDirectionEn
 export type WebhookDeliveryStatus = z.infer<typeof WebhookDeliveryStatusEnum>;
 export type DispatchN8nWebhookRequestInput = z.infer<typeof DispatchN8nWebhookRequestSchema>;
 export type ListWebhookDeliveriesQueryInput = z.infer<typeof ListWebhookDeliveriesQuerySchema>;
+export type ReplayWebhookDeliveryRequestInput = z.infer<
+  typeof ReplayWebhookDeliveryRequestSchema
+>;
+export type RetryAllFailedDeliveriesRequestInput = z.infer<
+  typeof RetryAllFailedDeliveriesRequestSchema
+>;
+export type ReplayN8nExecutionRequestInput = z.infer<typeof ReplayN8nExecutionRequestSchema>;

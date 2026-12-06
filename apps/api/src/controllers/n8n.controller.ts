@@ -8,6 +8,8 @@ import {
   type CreateN8nWorkflowRequestInput,
   type DispatchN8nWebhookRequestInput,
   type EmitN8nTriggerEventRequestInput,
+  type ExportN8nWorkflowQueryInput,
+  type ImportN8nWorkflowRequestInput,
   type InstantiateN8nTemplateRequestInput,
   type ListN8nCredentialsQueryInput,
   type ListN8nExecutionsQueryInput,
@@ -18,6 +20,7 @@ import {
   type ReplayN8nExecutionRequestInput,
   type ReplayWebhookDeliveryRequestInput,
   type RetryAllFailedDeliveriesRequestInput,
+  type RollbackN8nWorkflowRequestInput,
   type SyncN8nExecutionsRequestInput,
   type UpdateN8nTriggerSubscriptionInput,
   type UpdateN8nWorkflowRequestInput,
@@ -522,6 +525,80 @@ export class N8nController {
         getAuditContext(req),
       );
       sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listWorkflowVersions = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const history = await this.workflows.listWorkflowVersions(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'workflowId', 'Workflow ID'),
+      );
+      sendSuccess(res, history);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public rollbackWorkflow = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.workflows.rollbackWorkflow(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'workflowId', 'Workflow ID'),
+        req.body as RollbackN8nWorkflowRequestInput,
+        getAuditContext(req),
+      );
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public exportWorkflow = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ExportN8nWorkflowQueryInput>).validatedQuery ?? {
+          includeHistory: true,
+          refreshRemote: false,
+        };
+      const bundle = await this.workflows.exportWorkflow(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'workflowId', 'Workflow ID'),
+        query,
+        getAuditContext(req),
+      );
+      sendSuccess(res, { bundle });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public importWorkflow = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.workflows.importWorkflow(
+        getWorkspaceContextId(req),
+        req.body as ImportN8nWorkflowRequestInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, result);
     } catch (err) {
       next(err);
     }

@@ -5,6 +5,8 @@ import {
   CreateN8nWorkflowRequestSchema,
   DispatchN8nWebhookRequestSchema,
   EmitN8nTriggerEventRequestSchema,
+  ExportN8nWorkflowQuerySchema,
+  ImportN8nWorkflowRequestSchema,
   InstantiateN8nTemplateRequestSchema,
   ListN8nCredentialsQuerySchema,
   ListN8nExecutionsQuerySchema,
@@ -16,6 +18,7 @@ import {
   ReplayN8nExecutionRequestSchema,
   ReplayWebhookDeliveryRequestSchema,
   RetryAllFailedDeliveriesRequestSchema,
+  RollbackN8nWorkflowRequestSchema,
   SyncN8nExecutionsRequestSchema,
   UpdateN8nTriggerSubscriptionSchema,
   UpdateN8nWorkflowRequestSchema,
@@ -178,12 +181,47 @@ export function createN8nRouter(
     controller.createWorkflow,
   );
 
+  router.post(
+    '/workflows/import',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(ImportN8nWorkflowRequestSchema),
+    controller.importWorkflow,
+  );
+
   router.get(
     '/workflows/:workflowId',
     authenticate,
     workspaceMemberGuard,
     requirePermission(Permission.WORKFLOW_READ),
     controller.getWorkflow,
+  );
+
+  router.get(
+    '/workflows/:workflowId/versions',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    controller.listWorkflowVersions,
+  );
+
+  router.post(
+    '/workflows/:workflowId/rollback',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(RollbackN8nWorkflowRequestSchema),
+    controller.rollbackWorkflow,
+  );
+
+  router.get(
+    '/workflows/:workflowId/export',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ExportN8nWorkflowQuerySchema),
+    controller.exportWorkflow,
   );
 
   router.put(

@@ -9,6 +9,7 @@ import {
   N8nWorkflowModel,
   type IN8nWorkflowDocument,
   type N8nWorkflowSyncStatus,
+  type N8nWorkflowVersionRecord,
 } from '../models/n8n-workflow.model.js';
 
 export interface CreateN8nWorkflowRecord {
@@ -24,6 +25,8 @@ export interface CreateN8nWorkflowRecord {
   nodeCount: number;
   nodesSummary: Array<{ name: string; type: string }>;
   blueprintSnapshot: N8nWorkflowBlueprint;
+  currentVersion?: number;
+  versions?: N8nWorkflowVersionRecord[];
   syncStatus: N8nWorkflowSyncStatus;
   lastSyncedAt?: Date;
   createdByUserId?: string;
@@ -38,6 +41,8 @@ export interface UpdateN8nWorkflowPatch {
   nodeCount?: number;
   nodesSummary?: Array<{ name: string; type: string }>;
   blueprintSnapshot?: N8nWorkflowBlueprint;
+  currentVersion?: number;
+  versions?: N8nWorkflowVersionRecord[];
   syncStatus?: N8nWorkflowSyncStatus;
   lastSyncedAt?: Date;
 }
@@ -81,6 +86,8 @@ export class N8nWorkflowRepository
   ): Promise<IN8nWorkflowDocument> {
     return this.create({
       ...data,
+      currentVersion: data.currentVersion ?? 1,
+      versions: data.versions ?? [],
       isDeleted: false,
     });
   }

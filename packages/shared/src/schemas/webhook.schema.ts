@@ -237,6 +237,7 @@ export const CreateN8nWorkflowRequestSchema = z
     triggerEvents: z.array(WebhookEventTypeSchema).max(16).optional(),
     autoRegisterTrigger: z.boolean().default(true),
     activate: z.boolean().default(false),
+    changelog: z.string().trim().max(500).optional(),
   })
   .refine((data) => Boolean(data.templateId || data.blueprint), {
     message: 'Either templateId or blueprint must be provided',
@@ -258,6 +259,7 @@ export const UpdateN8nWorkflowRequestSchema = z
       .max(200)
       .regex(/^[a-zA-Z0-9/_-]+$/, 'webhookPath must be a clean relative path')
       .optional(),
+    changelog: z.string().trim().max(500).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one workflow field must be provided for update',
@@ -376,6 +378,94 @@ export const ReplayN8nExecutionRequestSchema = z
   })
   .strict();
 
+export const N8nWorkflowVersionSourceEnum = z.enum([
+  'CREATE',
+  'UPDATE',
+  'ROLLBACK',
+  'IMPORT',
+]);
+
+export const N8nWorkflowVersionSnapshotSchema = z.object({
+  version: z.number().int().min(1),
+  name: z.string().trim().min(2).max(160),
+  active: z.boolean().default(false),
+  webhookPath: z.string().trim().max(200).optional(),
+  triggerEvents: z.array(WebhookEventTypeSchema).default([]),
+  nodeCount: z.number().int().min(0),
+  nodesSummary: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1),
+        type: z.string().trim().min(1),
+      }),
+    )
+    .default([]),
+  blueprintSnapshot: N8nWorkflowBlueprintSchema,
+  changelog: z.string().trim().max(500).optional(),
+  source: N8nWorkflowVersionSourceEnum.default('UPDATE'),
+  createdByUserId: z.string().trim().optional(),
+  createdAt: z.string().datetime(),
+});
+
+export const RollbackN8nWorkflowRequestSchema = z.object({
+  targetVersion: z.coerce.number().int().min(1),
+  changelog: z.string().trim().max(500).optional(),
+});
+
+export const ExportN8nWorkflowQuerySchema = z.object({
+  includeHistory: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => (typeof v === 'boolean' ? v : v === 'true'))
+    .default(true),
+  refreshRemote: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => (typeof v === 'boolean' ? v : v === 'true'))
+    .default(false),
+});
+
+export const N8nWorkflowExportBundleSchema = z.object({
+  schemaVersion: z.literal('yt-studio-n8n-workflow/v1').default('yt-studio-n8n-workflow/v1'),
+  exportedAt: z.string().datetime(),
+  workspaceId: z.string().trim().min(1).optional(),
+  workflow: z.object({
+    id: z.string().trim().optional(),
+    n8nWorkflowId: z.string().trim().optional(),
+    name: z.string().trim().min(2).max(160),
+    version: z.number().int().min(1).default(1),
+    active: z.boolean().default(false),
+    templateId: z.string().trim().optional(),
+    channelId: z.string().trim().optional(),
+    webhookPath: z.string().trim().max(200).optional(),
+    triggerEvents: z.array(WebhookEventTypeSchema).default([]),
+  }),
+  n8nJson: N8nWorkflowBlueprintSchema,
+  versions: z.array(N8nWorkflowVersionSnapshotSchema).default([]),
+});
+
+export const ImportN8nWorkflowRequestSchema = z
+  .object({
+    bundle: N8nWorkflowExportBundleSchema.optional(),
+    n8nJson: N8nWorkflowBlueprintSchema.optional(),
+    channelId: z.string().trim().min(1).optional(),
+    customName: z.string().trim().min(2).max(160).optional(),
+    webhookPath: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(/^[a-zA-Z0-9/_-]+$/, 'webhookPath must be a clean relative path')
+      .optional(),
+    triggerEvents: z.array(WebhookEventTypeSchema).max(16).optional(),
+    autoRegisterTrigger: z.boolean().default(true),
+    activate: z.boolean().default(false),
+    preserveVersionHistory: z.boolean().default(true),
+    changelog: z.string().trim().max(500).optional(),
+  })
+  .refine((data) => Boolean(data.bundle || data.n8nJson), {
+    message: 'Either bundle or n8nJson must be provided for workflow import',
+    path: ['n8nJson'],
+  });
+
 export type N8nCredentialType = z.infer<typeof N8nCredentialTypeEnum>;
 export type CreateN8nCredentialRequestInput = z.infer<
   typeof CreateN8nCredentialRequestSchema
@@ -394,3 +484,11 @@ export type RetryAllFailedDeliveriesRequestInput = z.infer<
   typeof RetryAllFailedDeliveriesRequestSchema
 >;
 export type ReplayN8nExecutionRequestInput = z.infer<typeof ReplayN8nExecutionRequestSchema>;
+export type N8nWorkflowVersionSource = z.infer<typeof N8nWorkflowVersionSourceEnum>;
+export type N8nWorkflowVersionSnapshot = z.infer<typeof N8nWorkflowVersionSnapshotSchema>;
+export type RollbackN8nWorkflowRequestInput = z.infer<
+  typeof RollbackN8nWorkflowRequestSchema
+>;
+export type ExportN8nWorkflowQueryInput = z.infer<typeof ExportN8nWorkflowQuerySchema>;
+export type N8nWorkflowExportBundle = z.infer<typeof N8nWorkflowExportBundleSchema>;
+export type ImportN8nWorkflowRequestInput = z.infer<typeof ImportN8nWorkflowRequestSchema>;

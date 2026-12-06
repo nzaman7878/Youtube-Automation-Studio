@@ -2,11 +2,13 @@ import React from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { StudioHomePage } from './pages/StudioHomePage';
 import { DocsPage } from './pages/DocsPage';
+import { AutomationRunsPage } from './pages/AutomationRunsPage';
 
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
       <Route path="/" element={<StudioHomePage />} />
+      <Route path="/automation/runs" element={<AutomationRunsPage />} />
       <Route path="/docs" element={<DocsPage />} />
       <Route path="/docs/:slug" element={<DocsPage />} />
     </Routes>

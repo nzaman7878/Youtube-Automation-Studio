@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 69 / 110 (62.7%)
-- **Current Active Phase:** Phase 69 complete. Ready for Phase 70.
+- **Completed:** 70 / 110 (63.6%)
+- **Current Active Phase:** Phase 70 complete. Ready for Phase 71.
 
 ---
 
@@ -98,7 +98,7 @@
 - [x] ✅ **Phase 67:** Trigger events (new video, comment, schedule)
 - [x] ✅ **Phase 68:** Workflow template library
 - [x] ✅ **Phase 69:** Workflow CRUD via n8n API
-- [ ] ⬜ **Phase 70:** Run history + logs in-app
+- [x] ✅ **Phase 70:** Run history + logs in-app
 - [ ] ⬜ **Phase 71:** Custom n8n nodes/credentials for the platform
 - [ ] ⬜ **Phase 72:** Failure handling + replay
 - [ ] ⬜ **Phase 73:** Workflow versioning and import/export

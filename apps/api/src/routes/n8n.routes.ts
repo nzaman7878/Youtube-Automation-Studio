@@ -5,11 +5,13 @@ import {
   DispatchN8nWebhookRequestSchema,
   EmitN8nTriggerEventRequestSchema,
   InstantiateN8nTemplateRequestSchema,
+  ListN8nExecutionsQuerySchema,
   ListN8nTemplatesQuerySchema,
   ListN8nTriggerSubscriptionsQuerySchema,
   ListN8nWorkflowsQuerySchema,
   ListWebhookDeliveriesQuerySchema,
   Permission,
+  SyncN8nExecutionsRequestSchema,
   UpdateN8nTriggerSubscriptionSchema,
   UpdateN8nWorkflowRequestSchema,
 } from '@yt-studio/shared';
@@ -192,6 +194,42 @@ export function createN8nRouter(
     workspaceMemberGuard,
     requirePermission(Permission.WORKFLOW_MANAGE),
     controller.deleteWorkflow,
+  );
+
+  // Execution Run History & Per-Node Logs
+  router.get(
+    '/executions',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ListN8nExecutionsQuerySchema),
+    controller.listExecutions,
+  );
+
+  router.post(
+    '/executions/sync',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(SyncN8nExecutionsRequestSchema),
+    controller.syncExecutions,
+  );
+
+  router.get(
+    '/executions/:executionId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    controller.getExecution,
+  );
+
+  router.get(
+    '/workflows/:workflowId/executions',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ListN8nExecutionsQuerySchema),
+    controller.listWorkflowExecutions,
   );
 
   return router;

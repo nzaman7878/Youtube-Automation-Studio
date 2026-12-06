@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Menu, Moon, Play, Search, Sun, X, Youtube } from 'lucide-react';
+import { Activity, BookOpen, Menu, Moon, Play, Search, Sun, X, Youtube } from 'lucide-react';
 import { useThemeStore } from '../../stores/theme.store';
 
 export interface TopNavProps {
@@ -19,6 +19,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const location = useLocation();
   const { theme, toggleTheme } = useThemeStore();
   const isDocsActive = location.pathname.startsWith('/docs');
+  const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
     <header className="border-b border-studio-border-subtle bg-studio-surface-glass backdrop-blur-md sticky top-0 z-50">
@@ -54,12 +55,23 @@ export const TopNav: React.FC<TopNavProps> = ({
             <Link
               to="/"
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                !isDocsActive
+                !isDocsActive && !isAutomationActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
             >
               Command Center
+            </Link>
+            <Link
+              to="/automation/runs"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isAutomationActive
+                  ? 'bg-studio-accent-cyan/10 text-studio-accent-cyan border border-studio-border-medium'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <Activity className="w-4 h-4" />
+              <span>Run History</span>
             </Link>
             <Link
               to="/docs"

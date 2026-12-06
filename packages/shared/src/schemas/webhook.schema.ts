@@ -282,6 +282,55 @@ export const ListN8nWorkflowsQuerySchema = z.object({
 export type CreateN8nWorkflowRequestInput = z.infer<typeof CreateN8nWorkflowRequestSchema>;
 export type UpdateN8nWorkflowRequestInput = z.infer<typeof UpdateN8nWorkflowRequestSchema>;
 export type ListN8nWorkflowsQueryInput = z.infer<typeof ListN8nWorkflowsQuerySchema>;
+
+export const N8nExecutionStatusEnum = z.enum([
+  'RUNNING',
+  'SUCCEEDED',
+  'FAILED',
+  'WAITING',
+  'CANCELED',
+]);
+
+export const N8nExecutionModeEnum = z.enum([
+  'webhook',
+  'trigger',
+  'manual',
+  'retry',
+  'internal',
+]);
+
+export const N8nExecutionNodeLogSchema = z.object({
+  nodeName: z.string().trim().min(1).max(160),
+  nodeType: z.string().trim().max(120).optional(),
+  status: z.enum(['SUCCEEDED', 'FAILED', 'RUNNING', 'SKIPPED']),
+  executionTimeMs: z.number().nonnegative().optional(),
+  itemsOut: z.number().int().nonnegative().optional(),
+  errorMessage: z.string().max(500).optional(),
+});
+
+export const ListN8nExecutionsQuerySchema = z.object({
+  workflowId: z.string().trim().min(1).optional(),
+  status: N8nExecutionStatusEnum.optional(),
+  syncRemote: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => (typeof v === 'boolean' ? v : v === 'true'))
+    .default(false),
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const SyncN8nExecutionsRequestSchema = z.object({
+  workflowId: z.string().trim().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  includeNodeData: z.boolean().default(true),
+});
+
+export type N8nExecutionStatus = z.infer<typeof N8nExecutionStatusEnum>;
+export type N8nExecutionMode = z.infer<typeof N8nExecutionModeEnum>;
+export type N8nExecutionNodeLog = z.infer<typeof N8nExecutionNodeLogSchema>;
+export type ListN8nExecutionsQueryInput = z.infer<typeof ListN8nExecutionsQuerySchema>;
+export type SyncN8nExecutionsRequestInput = z.infer<typeof SyncN8nExecutionsRequestSchema>;
 export type N8nInboundAction = z.infer<typeof N8nInboundActionEnum>;
 export type N8nInboundWebhookRequestInput = z.infer<typeof N8nInboundWebhookRequestSchema>;
 export type WebhookDeliveryDirection = z.infer<typeof WebhookDeliveryDirectionEnum>;

@@ -8,10 +8,12 @@ import {
   type DispatchN8nWebhookRequestInput,
   type EmitN8nTriggerEventRequestInput,
   type InstantiateN8nTemplateRequestInput,
+  type ListN8nExecutionsQueryInput,
   type ListN8nTemplatesQueryInput,
   type ListN8nTriggerSubscriptionsQueryInput,
   type ListN8nWorkflowsQueryInput,
   type ListWebhookDeliveriesQueryInput,
+  type SyncN8nExecutionsRequestInput,
   type UpdateN8nTriggerSubscriptionInput,
   type UpdateN8nWorkflowRequestInput,
 } from '@yt-studio/shared';
@@ -23,6 +25,10 @@ import {
   n8nClientService,
   type N8nClientService,
 } from '../services/n8n-client.service.js';
+import {
+  n8nExecutionService,
+  type N8nExecutionService,
+} from '../services/n8n-execution.service.js';
 import {
   n8nTriggerDispatcher,
   type N8nTriggerDispatcherService,
@@ -73,6 +79,7 @@ export class N8nController {
   private readonly triggers: N8nTriggerDispatcherService;
   private readonly templates: N8nTemplateService;
   private readonly workflows: N8nWorkflowService;
+  private readonly executions: N8nExecutionService;
 
   constructor(
     client: N8nClientService = n8nClientService,
@@ -81,6 +88,7 @@ export class N8nController {
     triggers: N8nTriggerDispatcherService = n8nTriggerDispatcher,
     templates: N8nTemplateService = n8nTemplateService,
     workflows: N8nWorkflowService = n8nWorkflowService,
+    executions: N8nExecutionService = n8nExecutionService,
   ) {
     this.client = client;
     this.audit = audit;
@@ -88,6 +96,7 @@ export class N8nController {
     this.triggers = triggers;
     this.templates = templates;
     this.workflows = workflows;
+    this.executions = executions;
   }
 
   public getStatus = async (
@@ -466,6 +475,94 @@ export class N8nController {
         getAuditContext(req),
       );
       sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listExecutions = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ListN8nExecutionsQueryInput>).validatedQuery ?? {
+          page: 1,
+          limit: 20,
+          syncRemote: false,
+        };
+      const result = await this.executions.listExecutions(
+        getWorkspaceContextId(req),
+        query,
+      );
+      sendSuccess(res, result.executions, 200, {
+        pagination: result.pagination,
+        summary: result.summary,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listWorkflowExecutions = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ListN8nExecutionsQueryInput>).validatedQuery ?? {
+          page: 1,
+          limit: 20,
+          syncRemote: false,
+        };
+      const result = await this.executions.listExecutions(
+        getWorkspaceContextId(req),
+        {
+          ...query,
+          workflowId: getRequiredParam(req, 'workflowId', 'Workflow ID'),
+        },
+      );
+      sendSuccess(res, result.executions, 200, {
+        pagination: result.pagination,
+        summary: result.summary,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public syncExecutions = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.executions.syncExecutions(
+        getWorkspaceContextId(req),
+        req.body as SyncN8nExecutionsRequestInput,
+        getAuditContext(req),
+      );
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public getExecution = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const refreshRemote = req.query['refresh'] === 'true';
+      const execution = await this.executions.getExecution(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'executionId', 'Execution ID'),
+        { refreshRemote },
+      );
+      sendSuccess(res, { execution });
     } catch (err) {
       next(err);
     }

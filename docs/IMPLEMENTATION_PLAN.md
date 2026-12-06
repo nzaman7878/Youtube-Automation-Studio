@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 73 / 110 (66.4%)
-- **Current Active Phase:** Phase 73 (Complete) — Workflow versioning and import/export (ready for Phase 74)
+- **Completed:** 74 / 110 (67.3%)
+- **Current Active Phase:** Phase 74 (Complete) — `INTEGRATIONS.md` n8n section (Section G complete; ready for Phase 75)
 
 ---
 
@@ -92,7 +92,7 @@
 - [x] ✅ **Phase 63:** AI guardrails, safety, policy checks
 - [x] ✅ **Phase 64:** Agent evaluation harness + tests
 
-### G. n8n Automation (65–74)
+### G. n8n Automation (65–74) — [10/10 COMPLETE]
 - [x] ✅ **Phase 65:** n8n deployment + auth hardening
 - [x] ✅ **Phase 66:** Backend ↔ n8n webhook contract
 - [x] ✅ **Phase 67:** Trigger events (new video, comment, schedule)
@@ -102,7 +102,7 @@
 - [x] ✅ **Phase 71:** Custom n8n nodes/credentials for the platform
 - [x] ✅ **Phase 72:** Failure handling + replay
 - [x] ✅ **Phase 73:** Workflow versioning and import/export
-- [ ] ⬜ **Phase 74:** `INTEGRATIONS.md` n8n section
+- [x] ✅ **Phase 74:** `INTEGRATIONS.md` n8n section
 
 ### H. Core Product Features (75–90)
 - [ ] ⬜ **Phase 75:** Dashboard overview

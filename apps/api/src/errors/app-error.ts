@@ -106,3 +106,13 @@ export class YouTubeApiError extends AppError {
     super(message, statusCode, 'YOUTUBE_API_ERROR', true, details);
   }
 }
+
+export class N8nApiError extends AppError {
+  constructor(
+    message = 'Upstream n8n API request failed',
+    statusCode = 502,
+    details?: unknown,
+  ) {
+    super(message, statusCode, 'N8N_API_ERROR', true, details);
+  }
+}

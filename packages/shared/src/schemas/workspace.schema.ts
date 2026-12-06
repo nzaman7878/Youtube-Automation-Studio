@@ -88,3 +88,14 @@ export type UpdateWorkspaceInput = z.infer<typeof UpdateWorkspaceSchema>;
 export type InviteMemberInput = z.infer<typeof InviteMemberSchema>;
 export type AcceptInvitationInput = z.infer<typeof AcceptInvitationSchema>;
 export type UpdateMemberRoleInput = z.infer<typeof UpdateMemberRoleSchema>;
+
+export const WORKSPACE_WORKFLOW_LIMITS: Readonly<Record<SubscriptionTier, number>> = {
+  [SubscriptionTier.STARTER]: 2,
+  [SubscriptionTier.PRO]: 10,
+  [SubscriptionTier.AGENCY]: Number.MAX_SAFE_INTEGER,
+  [SubscriptionTier.ENTERPRISE]: Number.MAX_SAFE_INTEGER,
+};
+
+export function getWorkspaceWorkflowLimit(tier: SubscriptionTier): number {
+  return WORKSPACE_WORKFLOW_LIMITS[tier] ?? WORKSPACE_WORKFLOW_LIMITS[SubscriptionTier.STARTER];
+}

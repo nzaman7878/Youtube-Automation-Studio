@@ -219,6 +219,69 @@ export type ListN8nTemplatesQueryInput = z.infer<typeof ListN8nTemplatesQuerySch
 export type InstantiateN8nTemplateRequestInput = z.infer<
   typeof InstantiateN8nTemplateRequestSchema
 >;
+
+export const CreateN8nWorkflowRequestSchema = z
+  .object({
+    channelId: z.string().trim().min(1).optional(),
+    templateId: z.string().trim().min(2).max(80).optional(),
+    parameters: z.record(z.string().max(1000)).default({}),
+    customName: z.string().trim().min(2).max(160).optional(),
+    webhookPath: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(/^[a-zA-Z0-9/_-]+$/, 'webhookPath must be a clean relative path')
+      .optional(),
+    blueprint: N8nWorkflowBlueprintSchema.optional(),
+    triggerEvents: z.array(WebhookEventTypeSchema).max(16).optional(),
+    autoRegisterTrigger: z.boolean().default(true),
+    activate: z.boolean().default(false),
+  })
+  .refine((data) => Boolean(data.templateId || data.blueprint), {
+    message: 'Either templateId or blueprint must be provided',
+    path: ['templateId'],
+  });
+
+export const UpdateN8nWorkflowRequestSchema = z
+  .object({
+    name: z.string().trim().min(2).max(160).optional(),
+    active: z.boolean().optional(),
+    nodes: z.array(N8nWorkflowNodeSchema).min(2).optional(),
+    connections: z.record(z.unknown()).optional(),
+    settings: z.record(z.unknown()).optional(),
+    triggerEvents: z.array(WebhookEventTypeSchema).max(16).optional(),
+    webhookPath: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(/^[a-zA-Z0-9/_-]+$/, 'webhookPath must be a clean relative path')
+      .optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one workflow field must be provided for update',
+  });
+
+export const ListN8nWorkflowsQuerySchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
+  templateId: z.string().trim().min(1).optional(),
+  active: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => (typeof v === 'boolean' ? v : v === 'true'))
+    .optional(),
+  search: z.string().trim().max(100).optional(),
+  syncRemote: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => (typeof v === 'boolean' ? v : v === 'true'))
+    .default(false),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type CreateN8nWorkflowRequestInput = z.infer<typeof CreateN8nWorkflowRequestSchema>;
+export type UpdateN8nWorkflowRequestInput = z.infer<typeof UpdateN8nWorkflowRequestSchema>;
+export type ListN8nWorkflowsQueryInput = z.infer<typeof ListN8nWorkflowsQuerySchema>;
 export type N8nInboundAction = z.infer<typeof N8nInboundActionEnum>;
 export type N8nInboundWebhookRequestInput = z.infer<typeof N8nInboundWebhookRequestSchema>;
 export type WebhookDeliveryDirection = z.infer<typeof WebhookDeliveryDirectionEnum>;

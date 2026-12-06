@@ -1,14 +1,17 @@
 import { Router, type RequestHandler } from 'express';
 import {
   CreateN8nTriggerSubscriptionSchema,
+  CreateN8nWorkflowRequestSchema,
   DispatchN8nWebhookRequestSchema,
   EmitN8nTriggerEventRequestSchema,
   InstantiateN8nTemplateRequestSchema,
   ListN8nTemplatesQuerySchema,
   ListN8nTriggerSubscriptionsQuerySchema,
+  ListN8nWorkflowsQuerySchema,
   ListWebhookDeliveriesQuerySchema,
   Permission,
   UpdateN8nTriggerSubscriptionSchema,
+  UpdateN8nWorkflowRequestSchema,
 } from '@yt-studio/shared';
 import { N8nController, n8nController } from '../controllers/n8n.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
@@ -129,6 +132,66 @@ export function createN8nRouter(
     requirePermission(Permission.WORKFLOW_MANAGE),
     validateBody(InstantiateN8nTemplateRequestSchema),
     controller.instantiateTemplate,
+  );
+
+  // Live Workflow CRUD via n8n REST API
+  router.get(
+    '/workflows',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ListN8nWorkflowsQuerySchema),
+    controller.listWorkflows,
+  );
+
+  router.post(
+    '/workflows',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(CreateN8nWorkflowRequestSchema),
+    controller.createWorkflow,
+  );
+
+  router.get(
+    '/workflows/:workflowId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    controller.getWorkflow,
+  );
+
+  router.put(
+    '/workflows/:workflowId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(UpdateN8nWorkflowRequestSchema),
+    controller.updateWorkflow,
+  );
+
+  router.post(
+    '/workflows/:workflowId/activate',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    controller.activateWorkflow,
+  );
+
+  router.post(
+    '/workflows/:workflowId/deactivate',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    controller.deactivateWorkflow,
+  );
+
+  router.delete(
+    '/workflows/:workflowId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    controller.deleteWorkflow,
   );
 
   return router;

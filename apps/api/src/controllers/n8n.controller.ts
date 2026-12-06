@@ -4,13 +4,16 @@ import {
   AuditTarget,
   N8N_WEBHOOK_HEADERS,
   type CreateN8nTriggerSubscriptionInput,
+  type CreateN8nWorkflowRequestInput,
   type DispatchN8nWebhookRequestInput,
   type EmitN8nTriggerEventRequestInput,
   type InstantiateN8nTemplateRequestInput,
   type ListN8nTemplatesQueryInput,
   type ListN8nTriggerSubscriptionsQueryInput,
+  type ListN8nWorkflowsQueryInput,
   type ListWebhookDeliveriesQueryInput,
   type UpdateN8nTriggerSubscriptionInput,
+  type UpdateN8nWorkflowRequestInput,
 } from '@yt-studio/shared';
 import { BadRequestError, UnauthorizedError } from '../errors/app-error.js';
 import { type AuthenticatedRequest } from '../middlewares/auth.middleware.js';
@@ -28,6 +31,10 @@ import {
   n8nTemplateService,
   type N8nTemplateService,
 } from '../services/n8n-template.service.js';
+import {
+  n8nWorkflowService,
+  type N8nWorkflowService,
+} from '../services/n8n-workflow.service.js';
 import {
   n8nWebhookService,
   type N8nWebhookService,
@@ -65,6 +72,7 @@ export class N8nController {
   private readonly webhooks: N8nWebhookService;
   private readonly triggers: N8nTriggerDispatcherService;
   private readonly templates: N8nTemplateService;
+  private readonly workflows: N8nWorkflowService;
 
   constructor(
     client: N8nClientService = n8nClientService,
@@ -72,12 +80,14 @@ export class N8nController {
     webhooks: N8nWebhookService = n8nWebhookService,
     triggers: N8nTriggerDispatcherService = n8nTriggerDispatcher,
     templates: N8nTemplateService = n8nTemplateService,
+    workflows: N8nWorkflowService = n8nWorkflowService,
   ) {
     this.client = client;
     this.audit = audit;
     this.webhooks = webhooks;
     this.triggers = triggers;
     this.templates = templates;
+    this.workflows = workflows;
   }
 
   public getStatus = async (
@@ -322,6 +332,137 @@ export class N8nController {
         getWorkspaceContextId(req),
         getRequiredParam(req, 'templateId', 'Template ID'),
         req.body as InstantiateN8nTemplateRequestInput,
+        getAuditContext(req),
+      );
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listWorkflows = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ListN8nWorkflowsQueryInput>).validatedQuery ?? {
+          page: 1,
+          limit: 20,
+          syncRemote: false,
+        };
+      const result = await this.workflows.listWorkflows(
+        getWorkspaceContextId(req),
+        query,
+      );
+      sendSuccess(res, result.workflows, 200, {
+        pagination: result.pagination,
+        summary: result.summary,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public createWorkflow = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.workflows.createWorkflow(
+        getWorkspaceContextId(req),
+        req.body as CreateN8nWorkflowRequestInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public getWorkflow = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const refreshRemote = req.query['refresh'] === 'true';
+      const workflow = await this.workflows.getWorkflow(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'workflowId', 'Workflow ID'),
+        { refreshRemote },
+      );
+      sendSuccess(res, { workflow });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public updateWorkflow = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const workflow = await this.workflows.updateWorkflow(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'workflowId', 'Workflow ID'),
+        req.body as UpdateN8nWorkflowRequestInput,
+        getAuditContext(req),
+      );
+      sendSuccess(res, { workflow });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public activateWorkflow = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const workflow = await this.workflows.setWorkflowActive(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'workflowId', 'Workflow ID'),
+        true,
+        getAuditContext(req),
+      );
+      sendSuccess(res, { workflow });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public deactivateWorkflow = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const workflow = await this.workflows.setWorkflowActive(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'workflowId', 'Workflow ID'),
+        false,
+        getAuditContext(req),
+      );
+      sendSuccess(res, { workflow });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public deleteWorkflow = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.workflows.deleteWorkflow(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'workflowId', 'Workflow ID'),
         getAuditContext(req),
       );
       sendSuccess(res, result);

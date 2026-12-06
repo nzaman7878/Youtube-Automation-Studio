@@ -3,11 +3,13 @@ import {
   AuditAction,
   AuditTarget,
   N8N_WEBHOOK_HEADERS,
+  type CreateN8nCredentialRequestInput,
   type CreateN8nTriggerSubscriptionInput,
   type CreateN8nWorkflowRequestInput,
   type DispatchN8nWebhookRequestInput,
   type EmitN8nTriggerEventRequestInput,
   type InstantiateN8nTemplateRequestInput,
+  type ListN8nCredentialsQueryInput,
   type ListN8nExecutionsQueryInput,
   type ListN8nTemplatesQueryInput,
   type ListN8nTriggerSubscriptionsQueryInput,
@@ -25,6 +27,10 @@ import {
   n8nClientService,
   type N8nClientService,
 } from '../services/n8n-client.service.js';
+import {
+  n8nCredentialService,
+  type N8nCredentialService,
+} from '../services/n8n-credential.service.js';
 import {
   n8nExecutionService,
   type N8nExecutionService,
@@ -80,6 +86,7 @@ export class N8nController {
   private readonly templates: N8nTemplateService;
   private readonly workflows: N8nWorkflowService;
   private readonly executions: N8nExecutionService;
+  private readonly credentials: N8nCredentialService;
 
   constructor(
     client: N8nClientService = n8nClientService,
@@ -89,6 +96,7 @@ export class N8nController {
     templates: N8nTemplateService = n8nTemplateService,
     workflows: N8nWorkflowService = n8nWorkflowService,
     executions: N8nExecutionService = n8nExecutionService,
+    credentials: N8nCredentialService = n8nCredentialService,
   ) {
     this.client = client;
     this.audit = audit;
@@ -97,6 +105,7 @@ export class N8nController {
     this.templates = templates;
     this.workflows = workflows;
     this.executions = executions;
+    this.credentials = credentials;
   }
 
   public getStatus = async (
@@ -563,6 +572,74 @@ export class N8nController {
         { refreshRemote },
       );
       sendSuccess(res, { execution });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public getCustomNodesManifest = async (
+    _req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const manifest = this.credentials.getPlatformExtensionManifest();
+      sendSuccess(res, { manifest });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listCredentials = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ListN8nCredentialsQueryInput>).validatedQuery ?? {
+          page: 1,
+          limit: 20,
+        };
+      const result = await this.credentials.listCredentials(
+        getWorkspaceContextId(req),
+        query,
+      );
+      sendSuccess(res, result.credentials, 200, { pagination: result.pagination });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public provisionCredential = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const credential = await this.credentials.provisionCredential(
+        getWorkspaceContextId(req),
+        req.body as CreateN8nCredentialRequestInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, { credential });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public deleteCredential = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.credentials.deleteCredential(
+        getWorkspaceContextId(req),
+        getRequiredParam(req, 'credentialId', 'Credential ID'),
+        getAuditContext(req),
+      );
+      sendSuccess(res, result);
     } catch (err) {
       next(err);
     }

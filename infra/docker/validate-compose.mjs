@@ -81,6 +81,7 @@ const requiredN8nEnvKeys = [
   'N8N_BLOCK_ENV_ACCESS_IN_NODE',
   'N8N_PUBLIC_API_SWAGGERUI_DISABLED',
   'NODES_EXCLUDE',
+  'N8N_CUSTOM_EXTENSIONS',
 ];
 for (const key of requiredN8nEnvKeys) {
   if (!hasEnvKey(key)) {
@@ -92,7 +93,12 @@ if (!getEnvLine('NODES_EXCLUDE').includes('executeCommand')) {
   console.error('FAIL: n8n NODES_EXCLUDE must block n8n-nodes-base.executeCommand');
   process.exit(1);
 }
-console.log('✓ n8n configured with encryption, permission enforcement, Swagger disabled, and blocked shell/fs nodes');
+const n8nVolumes = n8nService.volumes || [];
+if (!Array.isArray(n8nVolumes) || !n8nVolumes.some((v) => String(v).includes('n8n-nodes-yt-studio'))) {
+  console.error('FAIL: n8n service must mount custom platform nodes package read-only');
+  process.exit(1);
+}
+console.log('✓ n8n configured with encryption, permission enforcement, Swagger disabled, blocked shell/fs nodes, and custom node extensions');
 
 // Verify Volumes
 const requiredVolumes = ['mongo_data', 'redis_data', 'n8n_data'];

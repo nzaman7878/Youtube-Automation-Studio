@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@yt-studio/agents": "workspace:*",
+    "@yt-studio/n8n-nodes": "workspace:*",
     "@yt-studio/shared": "workspace:*",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",

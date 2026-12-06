@@ -86,6 +86,7 @@ services:
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
       - N8N_RESTRICT_FILE_ACCESS_TO=/home/node/.n8n/storage
       - NODES_EXCLUDE=["n8n-nodes-base.executeCommand","n8n-nodes-base.readWriteFile","n8n-nodes-base.localFileTrigger"]
+      - N8N_CUSTOM_EXTENSIONS=/home/node/.n8n/custom
       - EXECUTIONS_DATA_PRUNE=true
       - EXECUTIONS_DATA_MAX_AGE=${EXECUTIONS_DATA_MAX_AGE:-168}
       - N8N_DIAGNOSTICS_ENABLED=false
@@ -97,6 +98,7 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
       - ./infra/n8n:/home/node/.n8n/templates:ro
+      - ./packages/n8n-nodes-yt-studio:/home/node/.n8n/custom/n8n-nodes-yt-studio:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:5678/healthz || exit 1"]
       interval: 15s

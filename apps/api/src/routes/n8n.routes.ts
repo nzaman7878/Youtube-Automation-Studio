@@ -1,10 +1,12 @@
 import { Router, type RequestHandler } from 'express';
 import {
+  CreateN8nCredentialRequestSchema,
   CreateN8nTriggerSubscriptionSchema,
   CreateN8nWorkflowRequestSchema,
   DispatchN8nWebhookRequestSchema,
   EmitN8nTriggerEventRequestSchema,
   InstantiateN8nTemplateRequestSchema,
+  ListN8nCredentialsQuerySchema,
   ListN8nExecutionsQuerySchema,
   ListN8nTemplatesQuerySchema,
   ListN8nTriggerSubscriptionsQuerySchema,
@@ -230,6 +232,41 @@ export function createN8nRouter(
     requirePermission(Permission.WORKFLOW_READ),
     validateQuery(ListN8nExecutionsQuerySchema),
     controller.listWorkflowExecutions,
+  );
+
+  // Custom n8n Platform Nodes & Encrypted Credentials
+  router.get(
+    '/nodes/custom',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    controller.getCustomNodesManifest,
+  );
+
+  router.get(
+    '/credentials',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_READ),
+    validateQuery(ListN8nCredentialsQuerySchema),
+    controller.listCredentials,
+  );
+
+  router.post(
+    '/credentials',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    validateBody(CreateN8nCredentialRequestSchema),
+    controller.provisionCredential,
+  );
+
+  router.delete(
+    '/credentials/:credentialId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKFLOW_MANAGE),
+    controller.deleteCredential,
   );
 
   return router;

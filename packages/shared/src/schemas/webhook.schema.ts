@@ -331,6 +331,35 @@ export type N8nExecutionMode = z.infer<typeof N8nExecutionModeEnum>;
 export type N8nExecutionNodeLog = z.infer<typeof N8nExecutionNodeLogSchema>;
 export type ListN8nExecutionsQueryInput = z.infer<typeof ListN8nExecutionsQuerySchema>;
 export type SyncN8nExecutionsRequestInput = z.infer<typeof SyncN8nExecutionsRequestSchema>;
+
+export const N8nCredentialTypeEnum = z.enum([
+  'ytStudioApi',
+  'slackApi',
+  'discordWebhookApi',
+  'twitterOAuth2Api',
+  'notionApi',
+]);
+
+export const CreateN8nCredentialRequestSchema = z.object({
+  name: z.string().trim().min(2, 'Credential name must be at least 2 characters').max(120),
+  type: N8nCredentialTypeEnum.default('ytStudioApi'),
+  baseUrl: z.string().url().optional(),
+  data: z.record(z.unknown()).default({}),
+  accessToken: z.string().trim().min(8).max(4096).optional(),
+  includeWebhookSecret: z.boolean().default(true),
+});
+
+export const ListN8nCredentialsQuerySchema = z.object({
+  type: N8nCredentialTypeEnum.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type N8nCredentialType = z.infer<typeof N8nCredentialTypeEnum>;
+export type CreateN8nCredentialRequestInput = z.infer<
+  typeof CreateN8nCredentialRequestSchema
+>;
+export type ListN8nCredentialsQueryInput = z.infer<typeof ListN8nCredentialsQuerySchema>;
 export type N8nInboundAction = z.infer<typeof N8nInboundActionEnum>;
 export type N8nInboundWebhookRequestInput = z.infer<typeof N8nInboundWebhookRequestSchema>;
 export type WebhookDeliveryDirection = z.infer<typeof WebhookDeliveryDirectionEnum>;

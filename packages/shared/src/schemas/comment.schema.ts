@@ -55,6 +55,52 @@ export const CommentSchema = z.object({
   updatedAt: z.date(),
 });
 
+export const CreateOrIngestCommentRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  channelId: z.string().trim().min(1, 'channelId is required'),
+  videoId: z.string().trim().min(1).optional(),
+  youtubeCommentId: z.string().trim().min(1, 'youtubeCommentId is required'),
+  parentYoutubeCommentId: z.string().trim().min(1).optional(),
+  text: z.string().trim().min(1, 'Comment text is required').max(10000),
+  author: z.object({
+    displayName: z.string().trim().min(1),
+    channelId: z.string().trim().min(1),
+    profileImageUrl: z.string().url().optional(),
+    isChannelOwner: z.boolean().default(false),
+  }),
+  likeCount: z.coerce.number().int().nonnegative().default(0),
+  category: CommentCategorySchema.default(CommentCategory.QUESTION),
+  sentimentScore: z.coerce.number().min(-1).max(1).default(0),
+  moderationStatus: ModerationStatusSchema.default(ModerationStatus.PENDING_APPROVAL),
+  publishedAt: z.coerce.date().default(() => new Date()),
+});
+
+export const ListCommentsQuerySchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
+  videoId: z.string().trim().min(1).optional(),
+  moderationStatus: ModerationStatusSchema.optional(),
+  category: CommentCategorySchema.optional(),
+  search: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(24),
+});
+
+export const ModerateCommentRequestSchema = z.object({
+  decision: z.enum(['APPROVE', 'REJECT']),
+  category: CommentCategorySchema.optional(),
+  note: z.string().trim().max(500).optional(),
+});
+
+export const SaveCommentReplyRequestSchema = z.object({
+  replyText: z.string().trim().min(1, 'replyText is required').max(500, 'Reply cannot exceed 500 characters'),
+  publishNow: z.boolean().default(false),
+  generatedByAgent: z.string().trim().min(1).max(80).optional(),
+});
+
 export type Comment = z.infer<typeof CommentSchema>;
 export type CommentAuthor = z.infer<typeof CommentAuthorSchema>;
 export type CommentDraftReply = z.infer<typeof CommentDraftReplySchema>;
+export type CreateOrIngestCommentInput = z.infer<typeof CreateOrIngestCommentRequestSchema>;
+export type ListCommentsQueryInput = z.infer<typeof ListCommentsQuerySchema>;
+export type ModerateCommentInput = z.infer<typeof ModerateCommentRequestSchema>;
+export type SaveCommentReplyInput = z.infer<typeof SaveCommentReplyRequestSchema>;

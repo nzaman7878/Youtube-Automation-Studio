@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Lightbulb,
   Menu,
+  MessageSquare,
   Moon,
   Play,
   Search,
@@ -44,6 +45,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isAssetsActive = location.pathname.startsWith('/assets');
   const isUploadActive = location.pathname.startsWith('/upload');
   const isCalendarActive = location.pathname.startsWith('/calendar');
+  const isCommentsActive = location.pathname.startsWith('/comments');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -88,7 +90,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 !isScriptsActive &&
                 !isAssetsActive &&
                 !isUploadActive &&
-                !isCalendarActive
+                !isCalendarActive &&
+                !isCommentsActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -171,6 +174,17 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               <CalendarDays className="w-4 h-4" />
               <span>Calendar</span>
+            </Link>
+            <Link
+              to="/comments"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isCommentsActive
+                  ? 'bg-studio-accent-cyan/10 text-studio-accent-cyan border border-studio-border-medium'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <MessageSquare className="w-4 h-4" />
+              <span>Comments</span>
             </Link>
             <Link
               to="/automation/runs"

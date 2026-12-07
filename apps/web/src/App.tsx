@@ -13,6 +13,7 @@ import { UploadStudioPage } from './pages/UploadStudioPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { CommentsInboxPage } from './pages/CommentsInboxPage';
 import { ChannelAnalyticsPage } from './pages/ChannelAnalyticsPage';
+import { VideoAnalyticsPage } from './pages/VideoAnalyticsPage';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -27,6 +28,8 @@ export const AppRoutes: React.FC = () => {
       <Route path="/calendar" element={<CalendarPage />} />
       <Route path="/comments" element={<CommentsInboxPage />} />
       <Route path="/analytics" element={<ChannelAnalyticsPage />} />
+      <Route path="/analytics/videos" element={<VideoAnalyticsPage />} />
+      <Route path="/analytics/videos/:videoId" element={<VideoAnalyticsPage />} />
       <Route path="/channels/onboarding" element={<ChannelOnboardingWizardPage />} />
       <Route path="/automation/runs" element={<AutomationRunsPage />} />
       <Route path="/docs" element={<DocsPage />} />

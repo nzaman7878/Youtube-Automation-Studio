@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import {
   GetChannelAnalyticsOverviewQuerySchema,
+  GetVideoAnalyticsQuerySchema,
   Permission,
 } from '@yt-studio/shared';
 import {
@@ -25,6 +26,15 @@ export function createAnalyticsRouter(
     requirePermission(Permission.ANALYTICS_READ),
     validateQuery(GetChannelAnalyticsOverviewQuerySchema),
     controller.getChannelOverview,
+  );
+
+  router.get(
+    '/videos/:videoId',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.ANALYTICS_READ),
+    validateQuery(GetVideoAnalyticsQuerySchema),
+    controller.getVideoAnalytics,
   );
 
   return router;

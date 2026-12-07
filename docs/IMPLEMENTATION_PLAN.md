@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 84 / 110 (76.4%)
-- **Current Active Phase:** Phase 84 (Complete) — Analytics: channel overview (ready for Phase 85)
+- **Completed:** 85 / 110 (77.3%)
+- **Current Active Phase:** Phase 85 (Complete) — Analytics: video-level + retention (ready for Phase 86)
 
 ---
 
@@ -115,7 +115,7 @@
 - [x] ✅ **Phase 82:** Calendar view (drag-reschedule)
 - [x] ✅ **Phase 83:** Comment inbox + moderation queue
 - [x] ✅ **Phase 84:** Analytics: channel overview
-- [ ] ⬜ **Phase 85:** Analytics: video-level + retention
+- [x] ✅ **Phase 85:** Analytics: video-level + retention
 - [ ] ⬜ **Phase 86:** A/B testing for titles/thumbnails
 - [ ] ⬜ **Phase 87:** Competitor tracking
 - [ ] ⬜ **Phase 88:** Notifications (in-app + email)

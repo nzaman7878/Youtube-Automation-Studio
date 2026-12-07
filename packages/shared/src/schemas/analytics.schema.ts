@@ -98,6 +98,58 @@ export const ChannelAnalyticsOverviewResponseSchema = z.object({
   topVideos: z.array(ChannelAnalyticsTopVideoSchema),
 });
 
+export const GetVideoAnalyticsQuerySchema = z.object({
+  window: AnalyticsWindowEnum.default('28D'),
+});
+
+export const RetentionDropOffSegmentSchema = z.object({
+  startSecond: z.number().nonnegative(),
+  endSecond: z.number().nonnegative(),
+  startPercentage: z.number().min(0).max(100),
+  endPercentage: z.number().min(0).max(100),
+  dropPercentage: z.number().min(0).max(100),
+  label: z.string(),
+});
+
+export const TrafficSourceItemSchema = z.object({
+  source: z.enum([
+    'BROWSE_FEATURES',
+    'YOUTUBE_SEARCH',
+    'SUGGESTED_VIDEOS',
+    'EXTERNAL',
+    'DIRECT_UNKNOWN',
+  ]),
+  views: z.number().int().nonnegative(),
+  percentage: z.number().min(0).max(100),
+});
+
+export const VideoAnalyticsDetailResponseSchema = z.object({
+  videoId: z.string(),
+  channelId: z.string(),
+  title: z.string(),
+  youtubeVideoId: z.string().optional(),
+  window: AnalyticsWindowEnum,
+  durationSeconds: z.number().int().positive(),
+  metrics: z.object({
+    views: z.number().int().nonnegative(),
+    watchTimeHours: z.number().nonnegative(),
+    averageViewDurationSeconds: z.number().nonnegative(),
+    averageViewPercentage: z.number().min(0).max(100),
+    impressions: z.number().int().nonnegative(),
+    ctrPercent: z.number().min(0).max(100),
+    likes: z.number().int().nonnegative(),
+    comments: z.number().int().nonnegative(),
+    engagementRatePercent: z.number().min(0).max(100),
+  }),
+  retentionCurve: z.array(RetentionPointSchema),
+  dropOffInsights: z.array(RetentionDropOffSegmentSchema),
+  trafficSources: z.array(TrafficSourceItemSchema),
+  channelBenchmarks: z.object({
+    channelAvgViewPercentage: z.number().min(0).max(100),
+    deltaFromChannelAvgPercent: z.number(),
+  }),
+});
+
 export type RetentionPoint = z.infer<typeof RetentionPointSchema>;
 export type VideoAnalyticsSnapshot = z.infer<typeof VideoAnalyticsSnapshotSchema>;
 export type ChannelAnalyticsSnapshot = z.infer<typeof ChannelAnalyticsSnapshotSchema>;
@@ -109,4 +161,10 @@ export type ChannelOverviewDailyPoint = z.infer<typeof ChannelOverviewDailyPoint
 export type ChannelAnalyticsTopVideo = z.infer<typeof ChannelAnalyticsTopVideoSchema>;
 export type ChannelAnalyticsOverviewResponse = z.infer<
   typeof ChannelAnalyticsOverviewResponseSchema
+>;
+export type GetVideoAnalyticsQueryInput = z.infer<typeof GetVideoAnalyticsQuerySchema>;
+export type RetentionDropOffSegment = z.infer<typeof RetentionDropOffSegmentSchema>;
+export type TrafficSourceItem = z.infer<typeof TrafficSourceItemSchema>;
+export type VideoAnalyticsDetailResponse = z.infer<
+  typeof VideoAnalyticsDetailResponseSchema
 >;

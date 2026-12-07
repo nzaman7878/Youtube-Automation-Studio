@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   MetricTrend,
   type AnalyticsWindow,
@@ -401,7 +402,12 @@ export const ChannelAnalyticsPage: React.FC<ChannelAnalyticsPageProps> = ({
                 {scopedVideos.map((vid) => (
                   <tr key={vid.videoId} className="hover:bg-studio-surface-2/40">
                     <td className="py-3 pr-4 font-medium text-studio-text-primary">
-                      {vid.title}
+                      <Link
+                        to={`/analytics/videos/${vid.videoId}`}
+                        className="hover:text-studio-accent-cyan hover:underline transition-colors"
+                      >
+                        {vid.title}
+                      </Link>
                     </td>
                     <td className="py-3 pr-4 text-xs text-studio-text-secondary">
                       {vid.channelTitle ?? vid.channelId}

@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Columns3,
   FileEdit,
+  FlaskConical,
   FolderOpen,
   LayoutDashboard,
   Lightbulb,
@@ -48,6 +49,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isCalendarActive = location.pathname.startsWith('/calendar');
   const isCommentsActive = location.pathname.startsWith('/comments');
   const isAnalyticsActive = location.pathname.startsWith('/analytics');
+  const isABTestsActive = location.pathname.startsWith('/ab-tests');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -94,7 +96,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 !isUploadActive &&
                 !isCalendarActive &&
                 !isCommentsActive &&
-                !isAnalyticsActive
+                !isAnalyticsActive &&
+                !isABTestsActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -199,6 +202,17 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               <BarChart3 className="w-4 h-4" />
               <span>Analytics</span>
+            </Link>
+            <Link
+              to="/ab-tests"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isABTestsActive
+                  ? 'bg-studio-accent-amber/10 text-studio-accent-amber border border-studio-border-medium'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <FlaskConical className="w-4 h-4" />
+              <span>A/B Tests</span>
             </Link>
             <Link
               to="/automation/runs"

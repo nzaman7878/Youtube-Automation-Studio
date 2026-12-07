@@ -14,3 +14,4 @@ export * from './ab-test.schema.js';
 export * from './audit.schema.js';
 export * from './webhook.schema.js';
 export * from './dashboard.schema.js';
+export * from './asset.schema.js';

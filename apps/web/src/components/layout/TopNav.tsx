@@ -5,6 +5,7 @@ import {
   BookOpen,
   Columns3,
   FileEdit,
+  FolderOpen,
   LayoutDashboard,
   Lightbulb,
   Menu,
@@ -38,6 +39,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isPipelineActive = location.pathname.startsWith('/pipeline');
   const isIdeasActive = location.pathname.startsWith('/ideas');
   const isScriptsActive = location.pathname.startsWith('/scripts');
+  const isAssetsActive = location.pathname.startsWith('/assets');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -79,7 +81,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 !isDashboardActive &&
                 !isPipelineActive &&
                 !isIdeasActive &&
-                !isScriptsActive
+                !isScriptsActive &&
+                !isAssetsActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -129,6 +132,17 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               <FileEdit className="w-4 h-4" />
               <span>Scripts</span>
+            </Link>
+            <Link
+              to="/assets"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isAssetsActive
+                  ? 'bg-studio-accent-cyan/10 text-studio-accent-cyan border border-studio-border-medium'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <FolderOpen className="w-4 h-4" />
+              <span>Assets</span>
             </Link>
             <Link
               to="/automation/runs"

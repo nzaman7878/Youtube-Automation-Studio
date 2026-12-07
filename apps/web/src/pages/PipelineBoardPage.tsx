@@ -6,6 +6,7 @@ import {
   CalendarClock,
   Columns3,
   FileEdit,
+  FolderOpen,
   GripVertical,
   Lightbulb,
   Plus,
@@ -273,6 +274,13 @@ export const PipelineBoardPage: React.FC<PipelineBoardPageProps> = ({
             >
               <FileEdit className="w-3.5 h-3.5" />
               <span>Scripts</span>
+            </Link>
+            <Link
+              to="/assets"
+              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-surface-2 hover:bg-studio-surface-1 border border-studio-border-medium text-xs font-semibold text-studio-accent-cyan transition-colors"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>Assets</span>
             </Link>
             <div className="relative w-64">
               <Search className="w-4 h-4 text-studio-text-muted absolute left-3 top-1/2 -translate-y-1/2" />

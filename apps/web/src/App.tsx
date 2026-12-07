@@ -10,6 +10,7 @@ import { IdeaInboxPage } from './pages/IdeaInboxPage';
 import { ScriptEditorPage } from './pages/ScriptEditorPage';
 import { AssetManagerPage } from './pages/AssetManagerPage';
 import { UploadStudioPage } from './pages/UploadStudioPage';
+import { CalendarPage } from './pages/CalendarPage';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -21,6 +22,7 @@ export const AppRoutes: React.FC = () => {
       <Route path="/scripts" element={<ScriptEditorPage />} />
       <Route path="/assets" element={<AssetManagerPage />} />
       <Route path="/upload" element={<UploadStudioPage />} />
+      <Route path="/calendar" element={<CalendarPage />} />
       <Route path="/channels/onboarding" element={<ChannelOnboardingWizardPage />} />
       <Route path="/automation/runs" element={<AutomationRunsPage />} />
       <Route path="/docs" element={<DocsPage />} />

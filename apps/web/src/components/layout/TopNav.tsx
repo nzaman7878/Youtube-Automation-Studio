@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   Activity,
   BookOpen,
+  CalendarDays,
   Columns3,
   FileEdit,
   FolderOpen,
@@ -42,6 +43,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isScriptsActive = location.pathname.startsWith('/scripts');
   const isAssetsActive = location.pathname.startsWith('/assets');
   const isUploadActive = location.pathname.startsWith('/upload');
+  const isCalendarActive = location.pathname.startsWith('/calendar');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -85,7 +87,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 !isIdeasActive &&
                 !isScriptsActive &&
                 !isAssetsActive &&
-                !isUploadActive
+                !isUploadActive &&
+                !isCalendarActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -157,6 +160,17 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               <UploadCloud className="w-4 h-4" />
               <span>Upload</span>
+            </Link>
+            <Link
+              to="/calendar"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isCalendarActive
+                  ? 'bg-studio-accent-emerald/10 text-studio-accent-emerald border border-studio-border-medium'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <CalendarDays className="w-4 h-4" />
+              <span>Calendar</span>
             </Link>
             <Link
               to="/automation/runs"

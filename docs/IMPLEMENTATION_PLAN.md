@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 81 / 110 (73.6%)
-- **Current Active Phase:** Phase 81 (Complete) — Upload studio UI (ready for Phase 82)
+- **Completed:** 82 / 110 (74.5%)
+- **Current Active Phase:** Phase 82 (Complete) — Calendar view (drag-reschedule) (ready for Phase 83)
 
 ---
 
@@ -112,7 +112,7 @@
 - [x] ✅ **Phase 79:** Script editor with AI assist
 - [x] ✅ **Phase 80:** Asset manager (thumbnails, files)
 - [x] ✅ **Phase 81:** Upload studio UI
-- [ ] ⬜ **Phase 82:** Calendar view (drag-reschedule)
+- [x] ✅ **Phase 82:** Calendar view (drag-reschedule)
 - [ ] ⬜ **Phase 83:** Comment inbox + moderation queue
 - [ ] ⬜ **Phase 84:** Analytics: channel overview
 - [ ] ⬜ **Phase 85:** Analytics: video-level + retention

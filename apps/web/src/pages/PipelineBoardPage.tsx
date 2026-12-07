@@ -13,6 +13,7 @@ import {
   Search,
   Sparkles,
   Tag,
+  UploadCloud,
 } from 'lucide-react';
 import { TopNav } from '../components/layout/TopNav';
 import { useChannelStore } from '../stores/channel.store';
@@ -281,6 +282,13 @@ export const PipelineBoardPage: React.FC<PipelineBoardPageProps> = ({
             >
               <FolderOpen className="w-3.5 h-3.5" />
               <span>Assets</span>
+            </Link>
+            <Link
+              to="/upload"
+              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-surface-2 hover:bg-studio-surface-1 border border-studio-border-medium text-xs font-semibold text-studio-accent-red transition-colors"
+            >
+              <UploadCloud className="w-3.5 h-3.5" />
+              <span>Upload</span>
             </Link>
             <div className="relative w-64">
               <Search className="w-4 h-4 text-studio-text-muted absolute left-3 top-1/2 -translate-y-1/2" />

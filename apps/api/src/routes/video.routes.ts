@@ -10,6 +10,7 @@ import {
   PatchVideoMetadataRequestSchema,
   Permission,
   PublishVideoNowRequestSchema,
+  SaveVideoScriptRequestSchema,
   ScheduleVideoPublishRequestSchema,
   SyncVideosRequestSchema,
   TransitionVideoStageSchema,
@@ -133,6 +134,23 @@ export function createVideoRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(TransitionVideoStageSchema),
     controller.transitionStage,
+  );
+
+  router.get(
+    '/:videoId/script',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_READ),
+    controller.getScript,
+  );
+
+  router.put(
+    '/:videoId/script',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(SaveVideoScriptRequestSchema),
+    controller.saveScript,
   );
 
   router.put(

@@ -8,7 +8,7 @@ import {
   type VideoStatistics,
 } from '@yt-studio/shared';
 import { BaseRepository, type PaginatedResult } from './base.repository.js';
-import { VideoModel, type IVideoDocument } from '../models/video.model.js';
+import { VideoModel, type IVideoDocument, type VideoScriptState } from '../models/video.model.js';
 
 export interface CreateDraftVideoRecord {
   workspaceId: string;
@@ -27,6 +27,7 @@ export interface UpdateUploadSessionPatch {
   metadata?: VideoMetadata;
   assets?: VideoAssets;
   resumableUpload?: ResumableUploadState;
+  script?: VideoScriptState;
 }
 
 export interface UpsertSyncedVideoRecord {
@@ -215,6 +216,9 @@ export class VideoRepository
     }
     if (patch.resumableUpload !== undefined) {
       existing.resumableUpload = patch.resumableUpload;
+    }
+    if (patch.script !== undefined) {
+      existing.script = patch.script;
     }
 
     return existing.save();

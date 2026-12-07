@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 78 / 110 (70.9%)
-- **Current Active Phase:** Phase 78 (Complete) — Idea inbox + scoring (ready for Phase 79)
+- **Completed:** 79 / 110 (71.8%)
+- **Current Active Phase:** Phase 79 (Complete) — Script editor with AI assist (ready for Phase 80)
 
 ---
 
@@ -109,7 +109,7 @@
 - [x] ✅ **Phase 76:** Channel switcher + onboarding wizard
 - [x] ✅ **Phase 77:** Content pipeline board (kanban)
 - [x] ✅ **Phase 78:** Idea inbox + scoring
-- [ ] ⬜ **Phase 79:** Script editor with AI assist
+- [x] ✅ **Phase 79:** Script editor with AI assist
 - [ ] ⬜ **Phase 80:** Asset manager (thumbnails, files)
 - [ ] ⬜ **Phase 81:** Upload studio UI
 - [ ] ⬜ **Phase 82:** Calendar view (drag-reschedule)

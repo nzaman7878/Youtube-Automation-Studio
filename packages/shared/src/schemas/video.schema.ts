@@ -288,6 +288,47 @@ export const TransitionVideoStageSchema = z.object({
   note: z.string().trim().max(300).optional(),
 });
 
+export const VideoScriptSectionInputSchema = z.object({
+  heading: z.string().trim().min(1).max(160),
+  timestampStart: z.string().trim().max(24).optional(),
+  spokenScript: z.string().trim().min(1).max(12000),
+  retentionAnchor: z.string().trim().max(400).optional(),
+  visualCue: z.string().trim().max(400).optional(),
+});
+
+export const SaveVideoScriptRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  openingHook: z.string().trim().min(1, 'Opening hook cannot be empty').max(800),
+  hookVisualDirection: z.string().trim().max(400).optional(),
+  sections: z.array(VideoScriptSectionInputSchema).min(1).max(40),
+  closingCta: z.string().trim().min(1, 'Closing CTA cannot be empty').max(1000),
+  ctaType: z
+    .enum(['SUBSCRIBE', 'COMMENT', 'LEAD_MAGNET', 'NEXT_VIDEO', 'PRODUCT', 'CUSTOM'])
+    .default('NEXT_VIDEO'),
+  bRollNotes: z.array(z.string().trim().min(1).max(400)).default([]),
+  pacingNotes: z.string().trim().max(500).optional(),
+  sourceAgentRunId: z.string().trim().min(1).optional(),
+  advanceToScripting: z.boolean().default(false),
+});
+
+export function estimateScriptMetrics(params: {
+  openingHook: string;
+  sections: readonly { spokenScript: string }[];
+  closingCta: string;
+}): { wordCount: number; estimatedDurationSeconds: number } {
+  const combined = [
+    params.openingHook,
+    ...params.sections.map((s) => s.spokenScript),
+    params.closingCta,
+  ]
+    .join(' ')
+    .trim();
+  const wordCount = combined ? combined.split(/\s+/).filter(Boolean).length : 0;
+  const estimatedDurationSeconds =
+    wordCount > 0 ? Math.max(10, Math.round((wordCount / 150) * 60)) : 0;
+  return { wordCount, estimatedDurationSeconds };
+}
+
 export type Video = z.infer<typeof VideoSchema>;
 export type VideoMetadata = z.infer<typeof VideoMetadataSchema>;
 export type VideoAssets = z.infer<typeof VideoAssetsSchema>;
@@ -310,3 +351,5 @@ export type ListScheduledVideosQueryInput = z.infer<typeof ListScheduledVideosQu
 export type DispatchDueSchedulesInput = z.infer<typeof DispatchDueSchedulesRequestSchema>;
 export type CreatePipelineVideoCardInput = z.infer<typeof CreatePipelineVideoCardSchema>;
 export type TransitionVideoStageInput = z.infer<typeof TransitionVideoStageSchema>;
+export type VideoScriptSectionInput = z.infer<typeof VideoScriptSectionInputSchema>;
+export type SaveVideoScriptInput = z.infer<typeof SaveVideoScriptRequestSchema>;

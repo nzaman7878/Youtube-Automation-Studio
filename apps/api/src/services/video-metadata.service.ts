@@ -4,15 +4,17 @@ import {
   PrivacyStatus,
   QuotaConstants,
   VideoPipelineStatus,
+  estimateScriptMetrics,
   type CreatePipelineVideoCardInput,
   type ListVideoCategoriesQueryInput,
   type PatchVideoMetadataInput,
+  type SaveVideoScriptInput,
   type TransitionVideoStageInput,
   type VideoMetadata,
 } from '@yt-studio/shared';
 import { BadRequestError, NotFoundError } from '../errors/app-error.js';
 import { logger } from '../logger/index.js';
-import { type IVideoDocument } from '../models/video.model.js';
+import { type IVideoDocument, type VideoScriptState } from '../models/video.model.js';
 import {
   channelRepository,
   type IChannelRepository,
@@ -429,6 +431,105 @@ export class VideoMetadataService {
       video: serialized,
       previousStatus,
       currentStatus: input.status,
+    };
+  }
+
+  public async getVideoScript(
+    workspaceId: string,
+    videoId: string,
+  ): Promise<{
+    videoId: string;
+    channelId: string;
+    title: string;
+    status: VideoPipelineStatus;
+    script: VideoScriptState | null;
+  }> {
+    const existing = await this.videos.findByIdInWorkspace(workspaceId, videoId);
+    if (!existing) {
+      throw new NotFoundError('Video not found in workspace');
+    }
+
+    return {
+      videoId: String(existing._id),
+      channelId: existing.channelId,
+      title: existing.metadata.title,
+      status: existing.status,
+      script: existing.script ?? null,
+    };
+  }
+
+  public async saveVideoScript(
+    workspaceId: string,
+    videoId: string,
+    input: SaveVideoScriptInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<{ video: Record<string, unknown>; script: VideoScriptState }> {
+    const existing = await this.videos.findByIdInWorkspace(workspaceId, videoId);
+    if (!existing) {
+      throw new NotFoundError('Video not found in workspace');
+    }
+
+    const metrics = estimateScriptMetrics({
+      openingHook: input.openingHook,
+      sections: input.sections,
+      closingCta: input.closingCta,
+    });
+
+    const scriptState: VideoScriptState = {
+      openingHook: input.openingHook,
+      ...(input.hookVisualDirection
+        ? { hookVisualDirection: input.hookVisualDirection }
+        : {}),
+      sections: input.sections,
+      closingCta: input.closingCta,
+      ctaType: input.ctaType ?? 'NEXT_VIDEO',
+      bRollNotes: input.bRollNotes ?? [],
+      ...(input.pacingNotes ? { pacingNotes: input.pacingNotes } : {}),
+      wordCount: metrics.wordCount,
+      estimatedDurationSeconds: metrics.estimatedDurationSeconds,
+      ...(input.sourceAgentRunId
+        ? { sourceAgentRunId: input.sourceAgentRunId }
+        : {}),
+      updatedAt: new Date(),
+    };
+
+    const shouldAdvance =
+      input.advanceToScripting &&
+      (existing.status === VideoPipelineStatus.IDEA ||
+        existing.status === VideoPipelineStatus.RESEARCH);
+
+    const updated = await this.videos.updateUploadSessionState(workspaceId, videoId, {
+      script: scriptState,
+      ...(shouldAdvance ? { status: VideoPipelineStatus.SCRIPTING } : {}),
+    });
+
+    const serialized = serializeVideo(updated ?? existing);
+    await this.cache.invalidateVideo(workspaceId, videoId, existing.youtubeVideoId);
+    await this.cache.setVideo(serialized);
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.VIDEO,
+      targetId: videoId,
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      newState: {
+        wordCount: scriptState.wordCount,
+        estimatedDurationSeconds: scriptState.estimatedDurationSeconds,
+        sectionCount: scriptState.sections.length,
+        status: shouldAdvance ? VideoPipelineStatus.SCRIPTING : existing.status,
+      },
+      metadata: {
+        event: 'VIDEO_SCRIPT_SAVED',
+        ...(input.sourceAgentRunId ? { sourceAgentRunId: input.sourceAgentRunId } : {}),
+      },
+    });
+
+    return {
+      video: serialized,
+      script: scriptState,
     };
   }
 }

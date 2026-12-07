@@ -9,6 +9,7 @@ import {
   type ListVideosQueryInput,
   type PatchVideoMetadataInput,
   type PublishVideoNowInput,
+  type SaveVideoScriptInput,
   type ScheduleVideoPublishInput,
   type SyncVideosRequestInput,
   type TransitionVideoStageInput,
@@ -545,6 +546,54 @@ export class VideoController {
         },
       );
 
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public getScript = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.metadataService.getVideoScript(
+        authReq.workspaceContext.workspaceId,
+        getRequiredVideoId(req),
+      );
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public saveScript = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.metadataService.saveVideoScript(
+        authReq.workspaceContext.workspaceId,
+        getRequiredVideoId(req),
+        req.body as SaveVideoScriptInput,
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
       sendSuccess(res, result);
     } catch (err) {
       next(err);

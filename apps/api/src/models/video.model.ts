@@ -6,6 +6,7 @@ import {
   type ResumableUploadState,
   type VideoAssets,
   type VideoMetadata,
+  type VideoScriptSectionInput,
   type VideoStatistics,
 } from '@yt-studio/shared';
 import { toJSONPlugin } from '../database/plugins/toJSON.plugin.js';
@@ -13,6 +14,20 @@ import {
   softDeletePlugin,
   type SoftDeleteDocument,
 } from '../database/plugins/soft-delete.plugin.js';
+
+export interface VideoScriptState {
+  openingHook: string;
+  hookVisualDirection?: string;
+  sections: VideoScriptSectionInput[];
+  closingCta: string;
+  ctaType: 'SUBSCRIBE' | 'COMMENT' | 'LEAD_MAGNET' | 'NEXT_VIDEO' | 'PRODUCT' | 'CUSTOM';
+  bRollNotes: string[];
+  pacingNotes?: string;
+  wordCount: number;
+  estimatedDurationSeconds: number;
+  sourceAgentRunId?: string;
+  updatedAt: Date;
+}
 
 export interface IVideoDocument extends Document, SoftDeleteDocument {
   workspaceId: string;
@@ -23,6 +38,7 @@ export interface IVideoDocument extends Document, SoftDeleteDocument {
   assets: VideoAssets;
   statistics: VideoStatistics;
   resumableUpload?: ResumableUploadState;
+  script?: VideoScriptState;
   uploadProgressPercent: number;
   activeABTestId?: string;
   publishedAt?: Date;
@@ -124,6 +140,9 @@ const VideoSchema = new Schema<IVideoDocument>(
     },
     resumableUpload: {
       type: ResumableUploadSubSchema,
+    },
+    script: {
+      type: Schema.Types.Mixed,
     },
     uploadProgressPercent: {
       type: Number,

@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { PrivacyStatus, VideoPipelineStatus } from '@yt-studio/shared';
 import {
   ArrowRight,
   CalendarClock,
   Columns3,
   GripVertical,
+  Lightbulb,
   Plus,
   Search,
   Sparkles,
@@ -257,6 +259,13 @@ export const PipelineBoardPage: React.FC<PipelineBoardPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/ideas"
+              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-surface-2 hover:bg-studio-surface-1 border border-studio-border-medium text-xs font-semibold text-studio-accent-amber transition-colors"
+            >
+              <Lightbulb className="w-3.5 h-3.5" />
+              <span>Idea Inbox</span>
+            </Link>
             <div className="relative w-64">
               <Search className="w-4 h-4 text-studio-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input

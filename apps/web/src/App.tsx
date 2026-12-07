@@ -6,6 +6,7 @@ import { AutomationRunsPage } from './pages/AutomationRunsPage';
 import { DashboardOverviewPage } from './pages/DashboardOverviewPage';
 import { ChannelOnboardingWizardPage } from './pages/ChannelOnboardingWizardPage';
 import { PipelineBoardPage } from './pages/PipelineBoardPage';
+import { IdeaInboxPage } from './pages/IdeaInboxPage';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -13,6 +14,7 @@ export const AppRoutes: React.FC = () => {
       <Route path="/" element={<StudioHomePage />} />
       <Route path="/dashboard" element={<DashboardOverviewPage />} />
       <Route path="/pipeline" element={<PipelineBoardPage />} />
+      <Route path="/ideas" element={<IdeaInboxPage />} />
       <Route path="/channels/onboarding" element={<ChannelOnboardingWizardPage />} />
       <Route path="/automation/runs" element={<AutomationRunsPage />} />
       <Route path="/docs" element={<DocsPage />} />

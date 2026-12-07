@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 77 / 110 (70.0%)
-- **Current Active Phase:** Phase 77 (Complete) — Content pipeline board (kanban) (ready for Phase 78)
+- **Completed:** 78 / 110 (70.9%)
+- **Current Active Phase:** Phase 78 (Complete) — Idea inbox + scoring (ready for Phase 79)
 
 ---
 
@@ -108,7 +108,7 @@
 - [x] ✅ **Phase 75:** Dashboard overview
 - [x] ✅ **Phase 76:** Channel switcher + onboarding wizard
 - [x] ✅ **Phase 77:** Content pipeline board (kanban)
-- [ ] ⬜ **Phase 78:** Idea inbox + scoring
+- [x] ✅ **Phase 78:** Idea inbox + scoring
 - [ ] ⬜ **Phase 79:** Script editor with AI assist
 - [ ] ⬜ **Phase 80:** Asset manager (thumbnails, files)
 - [ ] ⬜ **Phase 81:** Upload studio UI

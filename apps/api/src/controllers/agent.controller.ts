@@ -6,8 +6,10 @@ import {
   type ExecuteAgentRunInput,
   type IdeaAgentRequestInput,
   type ListAgentRunsQueryInput,
+  type ListIdeaInboxQueryInput,
   type ListPendingApprovalsQueryInput,
   type ModerationAgentRequestInput,
+  type PromoteIdeaCandidateInput,
   type ReplyDraftRequestInput,
   type ResearchAgentRequestInput,
   type RunAgentEvaluationRequestInput,
@@ -338,6 +340,43 @@ export class AgentController {
         getAuditContext(req),
       );
       sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public listIdeaInbox = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query =
+        (req as ValidatedQueryRequest<ListIdeaInboxQueryInput>).validatedQuery ?? {
+          limit: 25,
+        };
+      const result = await this.service.listIdeaInbox(
+        getWorkspaceContextId(req),
+        query,
+      );
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public promoteIdea = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await this.service.promoteIdeaCandidate(
+        getWorkspaceContextId(req),
+        req.body as PromoteIdeaCandidateInput,
+        getAuditContext(req),
+      );
+      sendCreated(res, result);
     } catch (err) {
       next(err);
     }

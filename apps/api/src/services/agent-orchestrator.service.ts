@@ -2,16 +2,21 @@ import {
   AgentType,
   AuditAction,
   AuditTarget,
+  PrivacyStatus,
   VideoPipelineStatus,
+  computeIdeaCompositeScore,
   type AnalyticsInsightRequestInput,
   type CheckGuardrailsRequestInput,
   type ContentCalendarRequestInput,
   type ExecuteAgentRunInput,
   type GuardrailEvaluationResult,
   type IdeaAgentRequestInput,
+  type IdeaCandidate,
   type ListAgentRunsQueryInput,
+  type ListIdeaInboxQueryInput,
   type ListPendingApprovalsQueryInput,
   type ModerationAgentRequestInput,
+  type PromoteIdeaCandidateInput,
   type ReplyDraftRequestInput,
   type ResearchAgentRequestInput,
   type RunAgentEvaluationRequestInput,
@@ -1520,6 +1525,179 @@ export class AgentOrchestratorService {
     });
 
     return evalResult;
+  }
+
+  /**
+   * Lists scored idea candidates extracted from completed workspace IDEA agent runs,
+   * ranked by composite weighted score (curiosity/demand/novelty/CTR).
+   */
+  public async listIdeaInbox(
+    workspaceId: string,
+    query: Partial<ListIdeaInboxQueryInput> = {},
+  ): Promise<{
+    ideas: Array<{
+      id: string;
+      runId: string;
+      channelId?: string;
+      topic: string;
+      titleHook: string;
+      premise: string;
+      targetFormat: string;
+      curiosityScore: number;
+      demandScore: number;
+      noveltyScore: number;
+      ctrPotentialScore: number;
+      compositeScore: number;
+      rationale: string;
+      suggestedKeywords: string[];
+      recommended: boolean;
+      createdAt: string;
+    }>;
+    total: number;
+  }> {
+    const runsPage = await this.runRepo.listByWorkspace(workspaceId, {
+      agentType: AgentType.IDEA,
+      channelId: query.channelId,
+      page: 1,
+      limit: 50,
+    });
+
+    const ideas: Array<{
+      id: string;
+      runId: string;
+      channelId?: string;
+      topic: string;
+      titleHook: string;
+      premise: string;
+      targetFormat: string;
+      curiosityScore: number;
+      demandScore: number;
+      noveltyScore: number;
+      ctrPotentialScore: number;
+      compositeScore: number;
+      rationale: string;
+      suggestedKeywords: string[];
+      recommended: boolean;
+      createdAt: string;
+    }> = [];
+
+    for (const run of runsPage.data) {
+      const output = run.output as
+        | { topic?: string; candidates?: IdeaCandidate[] }
+        | undefined;
+      if (!output || !Array.isArray(output.candidates)) continue;
+
+      const topic = typeof output.topic === 'string' ? output.topic : 'Untitled Topic';
+      const createdAt =
+        run.createdAt instanceof Date
+          ? run.createdAt.toISOString()
+          : new Date(run.createdAt).toISOString();
+
+      output.candidates.forEach((candidate, idx) => {
+        const compositeScore = computeIdeaCompositeScore(candidate);
+        if (query.format && candidate.targetFormat !== query.format) return;
+        if (query.recommendedOnly && !candidate.recommended) return;
+        if (query.minScore !== undefined && compositeScore < query.minScore) return;
+
+        ideas.push({
+          id: `${String(run._id)}-${idx}`,
+          runId: String(run._id),
+          ...(run.channelId ? { channelId: run.channelId } : {}),
+          topic,
+          titleHook: candidate.titleHook,
+          premise: candidate.premise,
+          targetFormat: candidate.targetFormat,
+          curiosityScore: candidate.curiosityScore,
+          demandScore: candidate.demandScore,
+          noveltyScore: candidate.noveltyScore,
+          ctrPotentialScore: candidate.ctrPotentialScore,
+          compositeScore,
+          rationale: candidate.rationale,
+          suggestedKeywords: candidate.suggestedKeywords ?? [],
+          recommended: Boolean(candidate.recommended),
+          createdAt,
+        });
+      });
+    }
+
+    ideas.sort((a, b) => b.compositeScore - a.compositeScore);
+    const limited = ideas.slice(0, query.limit ?? 25);
+
+    return {
+      ideas: limited,
+      total: ideas.length,
+    };
+  }
+
+  /**
+   * Promotes a scored idea candidate directly into the workspace Video Pipeline Kanban board.
+   */
+  public async promoteIdeaCandidate(
+    workspaceId: string,
+    input: PromoteIdeaCandidateInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<{ video: Record<string, unknown>; promotedFromRunId?: string }> {
+    if (!this.videos) {
+      throw new BadRequestError('Video repository is not configured for idea promotion');
+    }
+
+    if (input.targetStatus === VideoPipelineStatus.PUBLISHED) {
+      throw new BadRequestError(
+        'Cannot promote an idea directly into PUBLISHED status',
+      );
+    }
+
+    if (this.channels) {
+      const channel = await this.channels.findByIdInWorkspace(
+        workspaceId,
+        input.channelId,
+      );
+      if (!channel) {
+        throw new NotFoundError('YouTube channel not found in workspace');
+      }
+    }
+
+    const created = await this.videos.createDraftVideo({
+      workspaceId,
+      channelId: input.channelId,
+      status: input.targetStatus ?? VideoPipelineStatus.IDEA,
+      metadata: {
+        title: input.title,
+        description: input.description ?? '',
+        tags: input.tags ?? [],
+        categoryId: '27',
+        privacyStatus: PrivacyStatus.PRIVATE,
+        playlistIds: [],
+      },
+    });
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.CREATE,
+      targetType: AuditTarget.VIDEO,
+      targetId: String(created._id),
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      newState: {
+        channelId: input.channelId,
+        title: created.metadata.title,
+        status: created.status,
+      },
+      metadata: {
+        event: 'IDEA_PROMOTED_TO_PIPELINE',
+        ...(input.sourceRunId ? { sourceRunId: input.sourceRunId } : {}),
+        ...(input.sourceTopic ? { sourceTopic: input.sourceTopic } : {}),
+      },
+    });
+
+    return {
+      video: (typeof created.toJSON === 'function' ? created.toJSON() : created) as Record<
+        string,
+        unknown
+      >,
+      ...(input.sourceRunId ? { promotedFromRunId: input.sourceRunId } : {}),
+    };
   }
 }
 

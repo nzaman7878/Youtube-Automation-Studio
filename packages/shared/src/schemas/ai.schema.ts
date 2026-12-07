@@ -7,7 +7,7 @@ import {
   ModerationStatus,
   ModerationStatusSchema,
 } from './comment.schema.js';
-import { VideoPipelineStatusSchema } from './video.schema.js';
+import { VideoPipelineStatus, VideoPipelineStatusSchema } from './video.schema.js';
 
 export enum AgentType {
   RESEARCH = 'RESEARCH',
@@ -389,6 +389,45 @@ export const IdeaAgentRequestSchema = z.object({
 export type IdeaCandidate = z.infer<typeof IdeaCandidateSchema>;
 export type IdeaAgentOutput = z.infer<typeof IdeaAgentOutputSchema>;
 export type IdeaAgentRequestInput = z.infer<typeof IdeaAgentRequestSchema>;
+
+export function computeIdeaCompositeScore(scores: {
+  curiosityScore: number;
+  demandScore: number;
+  noveltyScore: number;
+  ctrPotentialScore: number;
+}): number {
+  const weighted =
+    scores.curiosityScore * 0.25 +
+    scores.demandScore * 0.25 +
+    scores.noveltyScore * 0.2 +
+    scores.ctrPotentialScore * 0.3;
+  return Math.max(0, Math.min(100, Math.round(weighted)));
+}
+
+export const ListIdeaInboxQuerySchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
+  format: IdeaFormatEnum.optional(),
+  minScore: z.coerce.number().min(0).max(100).optional(),
+  recommendedOnly: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => (typeof v === 'boolean' ? v : v === 'true'))
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export const PromoteIdeaCandidateRequestSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  channelId: z.string().trim().min(1, 'Channel ID is required'),
+  title: z.string().trim().min(1, 'Title cannot be empty').max(100),
+  description: z.string().max(5000).optional(),
+  tags: z.array(z.string().trim().min(1).max(100)).max(25).optional(),
+  targetStatus: VideoPipelineStatusSchema.default(VideoPipelineStatus.IDEA),
+  sourceRunId: z.string().trim().min(1).optional(),
+  sourceTopic: z.string().trim().max(200).optional(),
+});
+
+export type ListIdeaInboxQueryInput = z.infer<typeof ListIdeaInboxQuerySchema>;
+export type PromoteIdeaCandidateInput = z.infer<typeof PromoteIdeaCandidateRequestSchema>;
 
 export const ScriptCtaTypeEnum = z.enum([
   'SUBSCRIBE',

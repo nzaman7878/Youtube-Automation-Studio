@@ -5,6 +5,7 @@ import {
   BookOpen,
   Columns3,
   LayoutDashboard,
+  Lightbulb,
   Menu,
   Moon,
   Play,
@@ -34,6 +35,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isDocsActive = location.pathname.startsWith('/docs');
   const isDashboardActive = location.pathname.startsWith('/dashboard');
   const isPipelineActive = location.pathname.startsWith('/pipeline');
+  const isIdeasActive = location.pathname.startsWith('/ideas');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -73,7 +75,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 !isDocsActive &&
                 !isAutomationActive &&
                 !isDashboardActive &&
-                !isPipelineActive
+                !isPipelineActive &&
+                !isIdeasActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -101,6 +104,17 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               <Columns3 className="w-4 h-4" />
               <span>Pipeline</span>
+            </Link>
+            <Link
+              to="/ideas"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isIdeasActive
+                  ? 'bg-studio-accent-amber/10 text-studio-accent-amber border border-studio-border-medium'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <Lightbulb className="w-4 h-4" />
+              <span>Idea Inbox</span>
             </Link>
             <Link
               to="/automation/runs"

@@ -13,10 +13,12 @@ import {
   ListAgentMemoriesQuerySchema,
   ListAgentRunsQuerySchema,
   ListAiAuditsQuerySchema,
+  ListIdeaInboxQuerySchema,
   ListPendingApprovalsQuerySchema,
   ListPromptTemplatesQuerySchema,
   ModerationAgentRequestSchema,
   Permission,
+  PromoteIdeaCandidateRequestSchema,
   RenderPromptRequestSchema,
   ReplyDraftRequestSchema,
   ResearchAgentRequestSchema,
@@ -226,6 +228,24 @@ export function createAiRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(IdeaAgentRequestSchema),
     agentCtrl.runIdeas,
+  );
+
+  router.get(
+    '/ideas/inbox',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_READ),
+    validateQuery(ListIdeaInboxQuerySchema),
+    agentCtrl.listIdeaInbox,
+  );
+
+  router.post(
+    '/ideas/promote',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(PromoteIdeaCandidateRequestSchema),
+    agentCtrl.promoteIdea,
   );
 
   router.post(

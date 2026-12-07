@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Moon,
   Play,
+  Radar,
   Search,
   Sun,
   UploadCloud,
@@ -50,6 +51,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isCommentsActive = location.pathname.startsWith('/comments');
   const isAnalyticsActive = location.pathname.startsWith('/analytics');
   const isABTestsActive = location.pathname.startsWith('/ab-tests');
+  const isCompetitorsActive = location.pathname.startsWith('/competitors');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -97,7 +99,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 !isCalendarActive &&
                 !isCommentsActive &&
                 !isAnalyticsActive &&
-                !isABTestsActive
+                !isABTestsActive &&
+                !isCompetitorsActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -213,6 +216,17 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               <FlaskConical className="w-4 h-4" />
               <span>A/B Tests</span>
+            </Link>
+            <Link
+              to="/competitors"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isCompetitorsActive
+                  ? 'bg-studio-accent-cyan/10 text-studio-accent-cyan border border-studio-border-medium'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <Radar className="w-4 h-4" />
+              <span>Competitors</span>
             </Link>
             <Link
               to="/automation/runs"

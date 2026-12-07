@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 86 / 110 (78.2%)
-- **Current Active Phase:** Phase 86 (Complete) — A/B testing for titles/thumbnails (ready for Phase 87)
+- **Completed:** 87 / 110 (79.1%)
+- **Current Active Phase:** Phase 87 (Complete) — Competitor tracking (ready for Phase 88)
 
 ---
 
@@ -117,7 +117,7 @@
 - [x] ✅ **Phase 84:** Analytics: channel overview
 - [x] ✅ **Phase 85:** Analytics: video-level + retention
 - [x] ✅ **Phase 86:** A/B testing for titles/thumbnails
-- [ ] ⬜ **Phase 87:** Competitor tracking
+- [x] ✅ **Phase 87:** Competitor tracking
 - [ ] ⬜ **Phase 88:** Notifications (in-app + email)
 - [ ] ⬜ **Phase 89:** Settings, API keys, preferences
 - [ ] ⬜ **Phase 90:** Reports export (PDF/CSV)

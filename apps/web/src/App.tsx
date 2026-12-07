@@ -4,12 +4,14 @@ import { StudioHomePage } from './pages/StudioHomePage';
 import { DocsPage } from './pages/DocsPage';
 import { AutomationRunsPage } from './pages/AutomationRunsPage';
 import { DashboardOverviewPage } from './pages/DashboardOverviewPage';
+import { ChannelOnboardingWizardPage } from './pages/ChannelOnboardingWizardPage';
 
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
       <Route path="/" element={<StudioHomePage />} />
       <Route path="/dashboard" element={<DashboardOverviewPage />} />
+      <Route path="/channels/onboarding" element={<ChannelOnboardingWizardPage />} />
       <Route path="/automation/runs" element={<AutomationRunsPage />} />
       <Route path="/docs" element={<DocsPage />} />
       <Route path="/docs/:slug" element={<DocsPage />} />

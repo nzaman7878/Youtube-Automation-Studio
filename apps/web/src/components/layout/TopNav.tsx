@@ -13,6 +13,7 @@ import {
   Youtube,
 } from 'lucide-react';
 import { useThemeStore } from '../../stores/theme.store';
+import { ChannelSwitcher } from '../channels/ChannelSwitcher';
 
 export interface TopNavProps {
   showMobileMenuToggle?: boolean;
@@ -111,6 +112,10 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
 
         <div className="flex items-center space-x-2 sm:space-x-3">
+          <div className="hidden lg:block">
+            <ChannelSwitcher />
+          </div>
+
           {isDocsActive && (
             <button
               type="button"

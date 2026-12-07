@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -7,8 +7,12 @@ import {
   DEFAULT_DEMO_DASHBOARD_OVERVIEW,
   DashboardOverviewPage,
 } from '../pages/DashboardOverviewPage';
+import { useChannelStore } from '../stores/channel.store';
 
 describe('Phase 75: Workspace Dashboard Overview UI', () => {
+  beforeEach(() => {
+    useChannelStore.getState().resetChannels();
+  });
   it('renders /dashboard route with KPI metrics, pipeline breakdown, schedules, approvals, and automation links', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>

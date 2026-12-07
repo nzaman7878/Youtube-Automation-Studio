@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AgentType,
@@ -18,6 +18,7 @@ import {
   Cpu,
   Layers,
   LayoutDashboard,
+  PlusCircle,
   RefreshCw,
   ShieldCheck,
   Tv,
@@ -25,6 +26,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { TopNav } from '../components/layout/TopNav';
+import { useChannelStore } from '../stores/channel.store';
 
 export const DEFAULT_DEMO_DASHBOARD_OVERVIEW: DashboardOverview = {
   workspace: {
@@ -197,14 +199,31 @@ export const DashboardOverviewPage: React.FC<DashboardOverviewPageProps> = ({
   onApproveRun,
 }) => {
   const [overview, setOverview] = useState<DashboardOverview>(initialOverview);
-  const [selectedChannelId, setSelectedChannelId] = useState<string>('ALL');
+  const {
+    channels: storeChannels,
+    selectedChannelId,
+    selectChannel,
+    setChannels,
+  } = useChannelStore();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [approvedRunIds, setApprovedRunIds] = useState<readonly string[]>([]);
 
+  const isCustomInitialOverview = initialOverview !== DEFAULT_DEMO_DASHBOARD_OVERVIEW;
+
+  useEffect(() => {
+    if (isCustomInitialOverview) {
+      setChannels(initialOverview.channels.items);
+    }
+  }, [initialOverview.channels.items, isCustomInitialOverview, setChannels]);
+
+  const effectiveChannels = isCustomInitialOverview
+    ? overview.channels.items
+    : storeChannels;
+
   const visibleChannels = useMemo(() => {
-    if (selectedChannelId === 'ALL') return overview.channels.items;
-    return overview.channels.items.filter((ch) => ch.id === selectedChannelId);
-  }, [overview.channels.items, selectedChannelId]);
+    if (selectedChannelId === 'ALL') return effectiveChannels;
+    return effectiveChannels.filter((ch) => ch.id === selectedChannelId);
+  }, [effectiveChannels, selectedChannelId]);
 
   const visibleSubscribers = useMemo(
     () => visibleChannels.reduce((sum, ch) => sum + ch.subscriberCount, 0),
@@ -241,7 +260,7 @@ export const DashboardOverviewPage: React.FC<DashboardOverviewPageProps> = ({
   };
 
   const handleChannelChange = async (nextChannelId: string) => {
-    setSelectedChannelId(nextChannelId);
+    selectChannel(nextChannelId);
     if (onRefreshOverview) {
       setIsRefreshing(true);
       try {
@@ -290,14 +309,22 @@ export const DashboardOverviewPage: React.FC<DashboardOverviewPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/channels/onboarding"
+              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-accent-cyan/10 hover:bg-studio-accent-cyan/20 border border-studio-accent-cyan/30 text-xs font-semibold text-studio-accent-cyan transition-colors"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>Connect Channel</span>
+            </Link>
+
             <select
               aria-label="Channel Scope"
               value={selectedChannelId}
               onChange={(e) => void handleChannelChange(e.target.value)}
               className="px-3 py-2 rounded-lg bg-studio-surface-2 border border-studio-border-medium text-sm text-studio-text-primary focus:outline-none focus:border-studio-accent-cyan"
             >
-              <option value="ALL">All Channels ({overview.channels.items.length})</option>
-              {overview.channels.items.map((ch) => (
+              <option value="ALL">All Channels ({effectiveChannels.length})</option>
+              {effectiveChannels.map((ch) => (
                 <option key={ch.id} value={ch.id}>
                   {ch.title}
                 </option>

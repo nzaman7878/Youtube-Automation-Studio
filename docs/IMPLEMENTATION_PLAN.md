@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 74 / 110 (67.3%)
-- **Current Active Phase:** Phase 74 (Complete) — `INTEGRATIONS.md` n8n section (Section G complete; ready for Phase 75)
+- **Completed:** 75 / 110 (68.2%)
+- **Current Active Phase:** Phase 75 (Complete) — Dashboard overview (ready for Phase 76)
 
 ---
 
@@ -105,7 +105,7 @@
 - [x] ✅ **Phase 74:** `INTEGRATIONS.md` n8n section
 
 ### H. Core Product Features (75–90)
-- [ ] ⬜ **Phase 75:** Dashboard overview
+- [x] ✅ **Phase 75:** Dashboard overview
 - [ ] ⬜ **Phase 76:** Channel switcher + onboarding wizard
 - [ ] ⬜ **Phase 77:** Content pipeline board (kanban)
 - [ ] ⬜ **Phase 78:** Idea inbox + scoring

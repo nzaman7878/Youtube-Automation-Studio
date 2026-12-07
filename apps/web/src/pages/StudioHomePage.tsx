@@ -8,6 +8,7 @@ import {
   Cpu,
   Database,
   Layers,
+  LayoutDashboard,
   ShieldCheck,
   Sparkles,
   Workflow,
@@ -45,6 +46,14 @@ export const StudioHomePage: React.FC = () => {
               and human-in-the-loop engagement.
             </p>
             <div className="pt-2 flex flex-wrap gap-3">
+              <Link
+                to="/dashboard"
+                className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-red hover:bg-studio-accent-red-hover text-white text-sm font-semibold transition-colors shadow-glow-red"
+              >
+                <LayoutDashboard className="w-4 h-4" />
+                <span>Open Dashboard Overview</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
               <Link
                 to="/docs"
                 className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-studio-surface-2 hover:bg-studio-surface-1 border border-studio-border-medium text-sm font-medium text-studio-text-primary transition-colors"

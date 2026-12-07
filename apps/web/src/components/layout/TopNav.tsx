@@ -1,6 +1,17 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, BookOpen, Menu, Moon, Play, Search, Sun, X, Youtube } from 'lucide-react';
+import {
+  Activity,
+  BookOpen,
+  LayoutDashboard,
+  Menu,
+  Moon,
+  Play,
+  Search,
+  Sun,
+  X,
+  Youtube,
+} from 'lucide-react';
 import { useThemeStore } from '../../stores/theme.store';
 
 export interface TopNavProps {
@@ -19,6 +30,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const location = useLocation();
   const { theme, toggleTheme } = useThemeStore();
   const isDocsActive = location.pathname.startsWith('/docs');
+  const isDashboardActive = location.pathname.startsWith('/dashboard');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -55,12 +67,23 @@ export const TopNav: React.FC<TopNavProps> = ({
             <Link
               to="/"
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                !isDocsActive && !isAutomationActive
+                !isDocsActive && !isAutomationActive && !isDashboardActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
             >
               Command Center
+            </Link>
+            <Link
+              to="/dashboard"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isDashboardActive
+                  ? 'bg-studio-accent-emerald/10 text-studio-accent-emerald border border-studio-border-medium'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              <span>Dashboard</span>
             </Link>
             <Link
               to="/automation/runs"

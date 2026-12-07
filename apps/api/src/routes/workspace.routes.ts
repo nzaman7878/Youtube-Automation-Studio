@@ -3,6 +3,7 @@ import {
   AcceptInvitationSchema,
   AuditLogQuerySchema,
   CreateWorkspaceSchema,
+  DashboardOverviewQuerySchema,
   InviteMemberSchema,
   Permission,
   UpdateMemberRoleSchema,
@@ -17,11 +18,16 @@ import {
   workspaceController,
 } from '../controllers/workspace.controller.js';
 import { AuditController, auditController } from '../controllers/audit.controller.js';
+import {
+  DashboardController,
+  dashboardController,
+} from '../controllers/dashboard.controller.js';
 
 export function createWorkspaceRouter(
   controller: WorkspaceController = workspaceController,
   workspaceMemberGuard: RequestHandler = requireWorkspaceMember,
   auditCtrl: AuditController = auditController,
+  dashboardCtrl: DashboardController = dashboardController,
 ): Router {
   const router = Router();
 
@@ -95,6 +101,14 @@ export function createWorkspaceRouter(
     requirePermission(Permission.AUDIT_READ),
     validateQuery(AuditLogQuerySchema),
     auditCtrl.listWorkspaceLogs,
+  );
+
+  router.get(
+    '/:workspaceId/dashboard',
+    workspaceMemberGuard,
+    requirePermission(Permission.WORKSPACE_READ),
+    validateQuery(DashboardOverviewQuerySchema),
+    dashboardCtrl.getOverview,
   );
 
   return router;

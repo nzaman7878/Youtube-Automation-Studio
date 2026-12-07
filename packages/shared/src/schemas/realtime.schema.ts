@@ -13,6 +13,7 @@ export enum RealtimeEventType {
   DLQ_REPLAYED = 'dlq.replayed',
   DLQ_DISCARDED = 'dlq.discarded',
   SCHEDULE_TRIGGERED = 'schedule.triggered',
+  NOTIFICATION_CREATED = 'notification.created',
   HEARTBEAT = 'heartbeat',
 }
 

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
+  Bell,
   BookOpen,
   CalendarDays,
   Columns3,
@@ -52,6 +53,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isAnalyticsActive = location.pathname.startsWith('/analytics');
   const isABTestsActive = location.pathname.startsWith('/ab-tests');
   const isCompetitorsActive = location.pathname.startsWith('/competitors');
+  const isNotificationsActive = location.pathname.startsWith('/notifications');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -100,7 +102,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 !isCommentsActive &&
                 !isAnalyticsActive &&
                 !isABTestsActive &&
-                !isCompetitorsActive
+                !isCompetitorsActive &&
+                !isNotificationsActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -272,6 +275,19 @@ export const TopNav: React.FC<TopNavProps> = ({
               </kbd>
             </button>
           )}
+
+          <Link
+            to="/notifications"
+            aria-label="Notifications Center"
+            title="Notifications Center"
+            className={`p-2 rounded-lg border transition-colors ${
+              isNotificationsActive
+                ? 'bg-studio-accent-cyan/15 border-studio-accent-cyan/50 text-studio-accent-cyan'
+                : 'bg-studio-surface-1 border-studio-border-subtle hover:border-studio-border-medium text-studio-text-secondary hover:text-studio-text-primary'
+            }`}
+          >
+            <Bell className="w-4 h-4" />
+          </Link>
 
           <button
             type="button"

@@ -16,3 +16,4 @@ export * from './webhook.schema.js';
 export * from './dashboard.schema.js';
 export * from './asset.schema.js';
 export * from './competitor.schema.js';
+export * from './notification.schema.js';

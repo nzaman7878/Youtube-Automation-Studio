@@ -20,6 +20,12 @@ export interface IMailerService {
     role: UserRole,
     token: string,
   ): Promise<void>;
+  sendNotificationEmail?(
+    to: string,
+    subject: string,
+    body: string,
+    category: string,
+  ): Promise<void>;
 }
 
 /**
@@ -45,6 +51,18 @@ export class LoggerMailerService implements IMailerService {
     logger.info(
       { to, workspaceName, role, emailType: 'WORKSPACE_INVITATION' },
       'Workspace invitation email dispatched',
+    );
+  }
+
+  public async sendNotificationEmail(
+    to: string,
+    subject: string,
+    _body: string,
+    category: string,
+  ): Promise<void> {
+    logger.info(
+      { to, subject, category, emailType: 'WORKSPACE_NOTIFICATION' },
+      'Notification email dispatched',
     );
   }
 }

@@ -1,5 +1,6 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import {
+  type CreatePipelineVideoCardInput,
   type DispatchDueSchedulesInput,
   type GetVideoQueryInput,
   type InitiateResumableUploadInput,
@@ -10,6 +11,7 @@ import {
   type PublishVideoNowInput,
   type ScheduleVideoPublishInput,
   type SyncVideosRequestInput,
+  type TransitionVideoStageInput,
   type UploadChunkQueryInput,
   UploadThumbnailJsonSchema,
 } from '@yt-studio/shared';
@@ -481,6 +483,61 @@ export class VideoController {
       const result = await this.publishService.dispatchDueSchedules(
         authReq.workspaceContext.workspaceId,
         (req.body ?? {}) as DispatchDueSchedulesInput,
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public createDraft = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const video = await this.metadataService.createPipelineDraft(
+        authReq.workspaceContext.workspaceId,
+        req.body as CreatePipelineVideoCardInput,
+        {
+          actorUserId: authReq.authUser?.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      sendCreated(res, { video });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public transitionStage = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      if (!authReq.workspaceContext) {
+        throw new UnauthorizedError('Workspace context missing');
+      }
+
+      const result = await this.metadataService.transitionPipelineStage(
+        authReq.workspaceContext.workspaceId,
+        getRequiredVideoId(req),
+        req.body as TransitionVideoStageInput,
         {
           actorUserId: authReq.authUser?.id,
           ipAddress: req.ip,

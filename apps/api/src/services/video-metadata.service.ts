@@ -3,8 +3,11 @@ import {
   AuditTarget,
   PrivacyStatus,
   QuotaConstants,
+  VideoPipelineStatus,
+  type CreatePipelineVideoCardInput,
   type ListVideoCategoriesQueryInput,
   type PatchVideoMetadataInput,
+  type TransitionVideoStageInput,
   type VideoMetadata,
 } from '@yt-studio/shared';
 import { BadRequestError, NotFoundError } from '../errors/app-error.js';
@@ -319,6 +322,114 @@ export class VideoMetadataService {
     }
 
     return categories;
+  }
+
+  public async createPipelineDraft(
+    workspaceId: string,
+    input: CreatePipelineVideoCardInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<Record<string, unknown>> {
+    const channel = await this.channels.findByIdInWorkspace(workspaceId, input.channelId);
+    if (!channel) {
+      throw new NotFoundError('YouTube channel not found in workspace');
+    }
+
+    if (input.status === VideoPipelineStatus.PUBLISHED) {
+      throw new BadRequestError(
+        'Cannot create a video directly in PUBLISHED status without YouTube upload and publish',
+      );
+    }
+
+    const created = await this.videos.createDraftVideo({
+      workspaceId,
+      channelId: input.channelId,
+      status: input.status ?? VideoPipelineStatus.IDEA,
+      metadata: {
+        title: input.title,
+        description: input.description ?? '',
+        tags: input.tags ?? [],
+        categoryId: '27',
+        privacyStatus: input.privacyStatus ?? PrivacyStatus.PRIVATE,
+        playlistIds: [],
+      },
+    });
+
+    const serialized = serializeVideo(created);
+    await this.cache.setVideo(serialized);
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.CREATE,
+      targetType: AuditTarget.VIDEO,
+      targetId: String(created._id),
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      newState: {
+        channelId: input.channelId,
+        title: created.metadata.title,
+        status: created.status,
+      },
+      metadata: { event: 'VIDEO_PIPELINE_CARD_CREATED' },
+    });
+
+    return serialized;
+  }
+
+  public async transitionPipelineStage(
+    workspaceId: string,
+    videoId: string,
+    input: TransitionVideoStageInput,
+    auditContext?: WorkspaceAuditContext,
+  ): Promise<{
+    video: Record<string, unknown>;
+    previousStatus: VideoPipelineStatus;
+    currentStatus: VideoPipelineStatus;
+  }> {
+    const existing = await this.videos.findByIdInWorkspace(workspaceId, videoId);
+    if (!existing) {
+      throw new NotFoundError('Video not found in workspace');
+    }
+
+    if (
+      input.status === VideoPipelineStatus.PUBLISHED &&
+      !existing.youtubeVideoId
+    ) {
+      throw new BadRequestError(
+        'Cannot move an un-uploaded draft directly to PUBLISHED status',
+      );
+    }
+
+    const previousStatus = existing.status;
+    const updated = await this.videos.updateUploadSessionState(workspaceId, videoId, {
+      status: input.status,
+    });
+
+    const serialized = serializeVideo(updated ?? existing);
+    await this.cache.invalidateVideo(workspaceId, videoId, existing.youtubeVideoId);
+    await this.cache.setVideo(serialized);
+
+    await this.audit.recordSafe({
+      workspaceId,
+      userId: auditContext?.actorUserId,
+      action: AuditAction.UPDATE,
+      targetType: AuditTarget.VIDEO,
+      targetId: videoId,
+      ipAddress: auditContext?.ipAddress,
+      userAgent: auditContext?.userAgent,
+      previousState: { status: previousStatus },
+      newState: { status: input.status },
+      metadata: {
+        event: 'VIDEO_PIPELINE_STAGE_CHANGED',
+        ...(input.note ? { note: input.note } : {}),
+      },
+    });
+
+    return {
+      video: serialized,
+      previousStatus,
+      currentStatus: input.status,
+    };
   }
 }
 

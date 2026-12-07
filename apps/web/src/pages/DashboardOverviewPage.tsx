@@ -15,6 +15,7 @@ import {
   ArrowRight,
   CalendarClock,
   CheckCircle2,
+  Columns3,
   Cpu,
   Layers,
   LayoutDashboard,
@@ -309,6 +310,13 @@ export const DashboardOverviewPage: React.FC<DashboardOverviewPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/pipeline"
+              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-accent-amber/10 hover:bg-studio-accent-amber/20 border border-studio-accent-amber/30 text-xs font-semibold text-studio-accent-amber transition-colors"
+            >
+              <Columns3 className="w-3.5 h-3.5" />
+              <span>Pipeline Board</span>
+            </Link>
             <Link
               to="/channels/onboarding"
               className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-accent-cyan/10 hover:bg-studio-accent-cyan/20 border border-studio-accent-cyan/30 text-xs font-semibold text-studio-accent-cyan transition-colors"

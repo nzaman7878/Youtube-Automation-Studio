@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   Activity,
   BookOpen,
+  Columns3,
   LayoutDashboard,
   Menu,
   Moon,
@@ -32,6 +33,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const { theme, toggleTheme } = useThemeStore();
   const isDocsActive = location.pathname.startsWith('/docs');
   const isDashboardActive = location.pathname.startsWith('/dashboard');
+  const isPipelineActive = location.pathname.startsWith('/pipeline');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -68,7 +70,10 @@ export const TopNav: React.FC<TopNavProps> = ({
             <Link
               to="/"
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                !isDocsActive && !isAutomationActive && !isDashboardActive
+                !isDocsActive &&
+                !isAutomationActive &&
+                !isDashboardActive &&
+                !isPipelineActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -85,6 +90,17 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               <LayoutDashboard className="w-4 h-4" />
               <span>Dashboard</span>
+            </Link>
+            <Link
+              to="/pipeline"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isPipelineActive
+                  ? 'bg-studio-accent-amber/10 text-studio-accent-amber border border-studio-border-medium'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <Columns3 className="w-4 h-4" />
+              <span>Pipeline</span>
             </Link>
             <Link
               to="/automation/runs"

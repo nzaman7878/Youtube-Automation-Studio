@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 76 / 110 (69.1%)
-- **Current Active Phase:** Phase 76 (Complete) — Channel switcher + onboarding wizard (ready for Phase 77)
+- **Completed:** 77 / 110 (70.0%)
+- **Current Active Phase:** Phase 77 (Complete) — Content pipeline board (kanban) (ready for Phase 78)
 
 ---
 
@@ -107,7 +107,7 @@
 ### H. Core Product Features (75–90)
 - [x] ✅ **Phase 75:** Dashboard overview
 - [x] ✅ **Phase 76:** Channel switcher + onboarding wizard
-- [ ] ⬜ **Phase 77:** Content pipeline board (kanban)
+- [x] ✅ **Phase 77:** Content pipeline board (kanban)
 - [ ] ⬜ **Phase 78:** Idea inbox + scoring
 - [ ] ⬜ **Phase 79:** Script editor with AI assist
 - [ ] ⬜ **Phase 80:** Asset manager (thumbnails, files)

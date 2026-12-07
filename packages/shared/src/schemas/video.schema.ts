@@ -272,6 +272,22 @@ export const DispatchDueSchedulesRequestSchema = z.object({
   asOf: z.coerce.date().optional(),
 });
 
+export const CreatePipelineVideoCardSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  channelId: z.string().trim().min(1, 'Channel ID is required'),
+  title: z.string().trim().min(1, 'Title cannot be empty').max(100),
+  description: z.string().max(5000).optional(),
+  tags: z.array(z.string().trim().min(1).max(100)).max(25).optional(),
+  status: VideoPipelineStatusSchema.default(VideoPipelineStatus.IDEA),
+  privacyStatus: PrivacyStatusSchema.default(PrivacyStatus.PRIVATE),
+});
+
+export const TransitionVideoStageSchema = z.object({
+  workspaceId: z.string().trim().min(1).optional(),
+  status: VideoPipelineStatusSchema,
+  note: z.string().trim().max(300).optional(),
+});
+
 export type Video = z.infer<typeof VideoSchema>;
 export type VideoMetadata = z.infer<typeof VideoMetadataSchema>;
 export type VideoAssets = z.infer<typeof VideoAssetsSchema>;
@@ -292,3 +308,5 @@ export type ScheduleVideoPublishInput = z.infer<typeof ScheduleVideoPublishReque
 export type PublishVideoNowInput = z.infer<typeof PublishVideoNowRequestSchema>;
 export type ListScheduledVideosQueryInput = z.infer<typeof ListScheduledVideosQuerySchema>;
 export type DispatchDueSchedulesInput = z.infer<typeof DispatchDueSchedulesRequestSchema>;
+export type CreatePipelineVideoCardInput = z.infer<typeof CreatePipelineVideoCardSchema>;
+export type TransitionVideoStageInput = z.infer<typeof TransitionVideoStageSchema>;

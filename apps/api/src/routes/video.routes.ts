@@ -1,5 +1,6 @@
 import express, { Router, type RequestHandler } from 'express';
 import {
+  CreatePipelineVideoCardSchema,
   DispatchDueSchedulesRequestSchema,
   GetVideoQuerySchema,
   InitiateResumableUploadRequestSchema,
@@ -11,6 +12,7 @@ import {
   PublishVideoNowRequestSchema,
   ScheduleVideoPublishRequestSchema,
   SyncVideosRequestSchema,
+  TransitionVideoStageSchema,
   UploadChunkQuerySchema,
 } from '@yt-studio/shared';
 import { VideoController, videoController } from '../controllers/video.controller.js';
@@ -32,6 +34,15 @@ export function createVideoRouter(
     requirePermission(Permission.VIDEO_READ),
     validateQuery(ListVideosQuerySchema),
     controller.list,
+  );
+
+  router.post(
+    '/',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(CreatePipelineVideoCardSchema),
+    controller.createDraft,
   );
 
   router.get(
@@ -113,6 +124,15 @@ export function createVideoRouter(
     requirePermission(Permission.VIDEO_WRITE),
     validateBody(PatchVideoMetadataRequestSchema),
     controller.updateMetadata,
+  );
+
+  router.patch(
+    '/:videoId/stage',
+    authenticate,
+    workspaceMemberGuard,
+    requirePermission(Permission.VIDEO_WRITE),
+    validateBody(TransitionVideoStageSchema),
+    controller.transitionStage,
   );
 
   router.put(

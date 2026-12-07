@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 83 / 110 (75.5%)
-- **Current Active Phase:** Phase 83 (Complete) — Comment inbox + moderation queue (ready for Phase 84)
+- **Completed:** 84 / 110 (76.4%)
+- **Current Active Phase:** Phase 84 (Complete) — Analytics: channel overview (ready for Phase 85)
 
 ---
 
@@ -114,7 +114,7 @@
 - [x] ✅ **Phase 81:** Upload studio UI
 - [x] ✅ **Phase 82:** Calendar view (drag-reschedule)
 - [x] ✅ **Phase 83:** Comment inbox + moderation queue
-- [ ] ⬜ **Phase 84:** Analytics: channel overview
+- [x] ✅ **Phase 84:** Analytics: channel overview
 - [ ] ⬜ **Phase 85:** Analytics: video-level + retention
 - [ ] ⬜ **Phase 86:** A/B testing for titles/thumbnails
 - [ ] ⬜ **Phase 87:** Competitor tracking

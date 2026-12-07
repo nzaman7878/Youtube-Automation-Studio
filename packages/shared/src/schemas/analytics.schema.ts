@@ -48,6 +48,65 @@ export const ChannelAnalyticsSnapshotSchema = z.object({
   capturedAt: z.date(),
 });
 
+export const AnalyticsWindowEnum = z.enum(['7D', '28D', '90D']);
+
+export const GetChannelAnalyticsOverviewQuerySchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
+  window: AnalyticsWindowEnum.default('28D'),
+});
+
+export const ChannelOverviewDailyPointSchema = z.object({
+  date: z.string(),
+  views: z.number().int().nonnegative(),
+  watchTimeHours: z.number().nonnegative(),
+  subscribersNet: z.number().int(),
+  impressions: z.number().int().nonnegative(),
+  ctrPercent: z.number().min(0).max(100),
+});
+
+export const ChannelAnalyticsTopVideoSchema = z.object({
+  videoId: z.string(),
+  channelId: z.string(),
+  title: z.string(),
+  youtubeVideoId: z.string().optional(),
+  views: z.number().int().nonnegative(),
+  likes: z.number().int().nonnegative(),
+  comments: z.number().int().nonnegative(),
+  estimatedWatchTimeHours: z.number().nonnegative(),
+  engagementRatePercent: z.number().min(0).max(100),
+});
+
+export const ChannelAnalyticsOverviewResponseSchema = z.object({
+  window: AnalyticsWindowEnum,
+  dateRange: z.object({
+    startDate: z.string(),
+    endDate: z.string(),
+  }),
+  selectedChannelId: z.string(),
+  kpis: z.object({
+    totalViews: z.number().int().nonnegative(),
+    totalSubscribers: z.number().int().nonnegative(),
+    estimatedWatchTimeHours: z.number().nonnegative(),
+    netSubscribersDelta: z.number().int(),
+    totalLikes: z.number().int().nonnegative(),
+    totalComments: z.number().int().nonnegative(),
+    avgEngagementRatePercent: z.number().min(0).max(100),
+    ctrPercent: z.number().min(0).max(100),
+    viewsTrend: MetricTrendSchema,
+  }),
+  dailySeries: z.array(ChannelOverviewDailyPointSchema),
+  topVideos: z.array(ChannelAnalyticsTopVideoSchema),
+});
+
 export type RetentionPoint = z.infer<typeof RetentionPointSchema>;
 export type VideoAnalyticsSnapshot = z.infer<typeof VideoAnalyticsSnapshotSchema>;
 export type ChannelAnalyticsSnapshot = z.infer<typeof ChannelAnalyticsSnapshotSchema>;
+export type AnalyticsWindow = z.infer<typeof AnalyticsWindowEnum>;
+export type GetChannelAnalyticsOverviewQueryInput = z.infer<
+  typeof GetChannelAnalyticsOverviewQuerySchema
+>;
+export type ChannelOverviewDailyPoint = z.infer<typeof ChannelOverviewDailyPointSchema>;
+export type ChannelAnalyticsTopVideo = z.infer<typeof ChannelAnalyticsTopVideoSchema>;
+export type ChannelAnalyticsOverviewResponse = z.infer<
+  typeof ChannelAnalyticsOverviewResponseSchema
+>;

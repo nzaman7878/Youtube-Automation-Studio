@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PrivacyStatus, VideoPipelineStatus } from '@yt-studio/shared';
 import {
   ArrowRight,
+  BarChart3,
   CalendarClock,
   CalendarDays,
   Columns3,
@@ -305,6 +306,13 @@ export const PipelineBoardPage: React.FC<PipelineBoardPageProps> = ({
             >
               <MessageSquare className="w-3.5 h-3.5" />
               <span>Comments</span>
+            </Link>
+            <Link
+              to="/analytics"
+              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-surface-2 hover:bg-studio-surface-1 border border-studio-border-medium text-xs font-semibold text-studio-accent-emerald transition-colors"
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Analytics</span>
             </Link>
             <div className="relative w-64">
               <Search className="w-4 h-4 text-studio-text-muted absolute left-3 top-1/2 -translate-y-1/2" />

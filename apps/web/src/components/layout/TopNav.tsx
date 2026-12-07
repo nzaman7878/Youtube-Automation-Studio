@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Activity,
+  BarChart3,
   BookOpen,
   CalendarDays,
   Columns3,
@@ -46,6 +47,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isUploadActive = location.pathname.startsWith('/upload');
   const isCalendarActive = location.pathname.startsWith('/calendar');
   const isCommentsActive = location.pathname.startsWith('/comments');
+  const isAnalyticsActive = location.pathname.startsWith('/analytics');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -91,7 +93,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 !isAssetsActive &&
                 !isUploadActive &&
                 !isCalendarActive &&
-                !isCommentsActive
+                !isCommentsActive &&
+                !isAnalyticsActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -185,6 +188,17 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               <MessageSquare className="w-4 h-4" />
               <span>Comments</span>
+            </Link>
+            <Link
+              to="/analytics"
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition-colors ${
+                isAnalyticsActive
+                  ? 'bg-studio-accent-emerald/10 text-studio-accent-emerald border border-studio-border-medium'
+                  : 'text-studio-text-secondary hover:text-studio-text-primary'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span>Analytics</span>
             </Link>
             <Link
               to="/automation/runs"

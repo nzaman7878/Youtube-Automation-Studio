@@ -9,18 +9,50 @@ import {
   Database,
   Layers,
   LayoutDashboard,
+  Palette,
+  Play,
   ShieldCheck,
   Sparkles,
   Workflow,
 } from 'lucide-react';
 import { TopNav } from '../components/layout/TopNav';
+import {
+  QuotaMeterWidget,
+  StudioBadge,
+  studioButtonClasses,
+  StudioCard,
+  StudioStatCard,
+  TelemetryLogPanel,
+  type TelemetryLogEntry,
+} from '../components/ui';
+
+const COMMAND_CENTER_LOGS: readonly TelemetryLogEntry[] = [
+  {
+    id: 'cc-1',
+    timestamp: '14:22:01',
+    severity: 'INFO',
+    tag: 'SYNC',
+    message: 'YouTube Data API v3 channel cache synchronized (2 channels).',
+  },
+  {
+    id: 'cc-2',
+    timestamp: '14:22:05',
+    severity: 'SUCCESS',
+    tag: 'LANGGRAPH',
+    message: '7 autonomous agents ready with mandatory HITL gates.',
+  },
+  {
+    id: 'cc-3',
+    timestamp: '14:22:10',
+    severity: 'WARN',
+    tag: 'QUOTA',
+    message: 'Daily circuit breaker armed at 85% (8,500 units).',
+  },
+];
 
 export const StudioHomePage: React.FC = () => {
   const currentQuotaUsed = 1600;
   const quotaLimit = QuotaConstants.DEFAULT_DAILY_QUOTA_LIMIT;
-  const circuitBreakerThreshold =
-    (quotaLimit * QuotaConstants.CIRCUIT_BREAKER_THRESHOLD_PERCENT) / 100;
-  const quotaPercent = Math.round((currentQuotaUsed / quotaLimit) * 100);
 
   return (
     <div className="min-h-screen bg-studio-base text-studio-text-primary antialiased selection:bg-studio-accent-red selection:text-white">
@@ -28,15 +60,15 @@ export const StudioHomePage: React.FC = () => {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Hero Banner */}
-        <section className="glass-panel-elevated rounded-2xl p-6 sm:p-8 relative overflow-hidden">
-          <div className="absolute -right-24 -top-24 w-96 h-96 bg-studio-accent-red/10 rounded-full blur-3xl pointer-events-none"></div>
-          <div className="absolute -left-24 -bottom-24 w-96 h-96 bg-studio-accent-cyan/10 rounded-full blur-3xl pointer-events-none"></div>
+        <StudioCard variant="elevated" className="p-6 sm:p-8">
+          <div className="absolute -right-24 -top-24 w-96 h-96 bg-studio-accent-red/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -left-24 -bottom-24 w-96 h-96 bg-studio-accent-cyan/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 max-w-3xl space-y-4">
-            <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-full bg-studio-accent-red/10 border border-studio-accent-red/30 text-studio-accent-red text-xs font-semibold">
+            <StudioBadge tone="crimson" pulseDot>
               <Sparkles className="w-3.5 h-3.5" />
               <span>Studio Obsidian Architecture Active</span>
-            </div>
+            </StudioBadge>
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tighter">
               AI YouTube Operations Command Center
             </h1>
@@ -48,7 +80,7 @@ export const StudioHomePage: React.FC = () => {
             <div className="pt-2 flex flex-wrap gap-3">
               <Link
                 to="/dashboard"
-                className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-red hover:bg-studio-accent-red-hover text-white text-sm font-semibold transition-colors shadow-glow-red"
+                className={studioButtonClasses({ variant: 'primary' })}
               >
                 <LayoutDashboard className="w-4 h-4" />
                 <span>Open Dashboard Overview</span>
@@ -56,98 +88,80 @@ export const StudioHomePage: React.FC = () => {
               </Link>
               <Link
                 to="/docs"
-                className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-studio-surface-2 hover:bg-studio-surface-1 border border-studio-border-medium text-sm font-medium text-studio-text-primary transition-colors"
+                className={studioButtonClasses({ variant: 'secondary' })}
               >
                 <BookOpen className="w-4 h-4 text-studio-accent-cyan" />
-                <span>Explore Architecture & Docs</span>
+                <span>Explore Architecture &amp; Docs</span>
                 <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                to="/design-system"
+                className={studioButtonClasses({ variant: 'ghost' })}
+              >
+                <Palette className="w-4 h-4 text-studio-accent-cyan" />
+                <span>Stitch UI Library</span>
               </Link>
             </div>
           </div>
+        </StudioCard>
+
+        {/* Stitch-Imported Telemetry Stat Row */}
+        <section
+          aria-label="Command Center Telemetry Metrics"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        >
+          <StudioStatCard
+            label="Active Workflows"
+            value={24}
+            delta="+3 today"
+            deltaTone="emerald"
+            accent="crimson"
+            icon={<Play className="w-4 h-4 text-studio-accent-red" />}
+          />
+          <StudioStatCard
+            label="YouTube API Quota"
+            value={`${Math.round((currentQuotaUsed / quotaLimit) * 100)}% Used`}
+            delta="Safe Buffer"
+            deltaTone="amber"
+            accent="amber"
+            icon={<Activity className="w-4 h-4 text-studio-accent-amber" />}
+          />
+          <StudioStatCard
+            label="AI Agent Pipeline"
+            value="7 Autonomous Nodes"
+            delta="Gemini 2.0 Flash"
+            deltaTone="cyan"
+            accent="cyan"
+            icon={<Cpu className="w-4 h-4 text-studio-accent-cyan" />}
+          />
+          <StudioStatCard
+            label="Audit Trail"
+            value="100% Captured"
+            delta="Operational"
+            deltaTone="emerald"
+            accent="emerald"
+            icon={<ShieldCheck className="w-4 h-4 text-studio-accent-emerald" />}
+          />
         </section>
 
+        {/* Quota Budget Progress Meter Widget (Extracted from Stitch Command Center) */}
+        <QuotaMeterWidget usedUnits={currentQuotaUsed} dailyLimit={quotaLimit} />
+
         {/* Telemetry & System Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* YouTube API Quota Budget Meter */}
-          <div className="glass-panel rounded-xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2 text-studio-text-secondary text-xs uppercase tracking-wider font-semibold">
-                <Activity className="w-4 h-4 text-studio-accent-amber" />
-                <span>YouTube API Daily Quota</span>
-              </div>
-              <span className="text-xs font-mono px-2 py-0.5 rounded bg-studio-surface-2 text-studio-text-muted">
-                PST Reset 00:00
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex justify-between items-baseline">
-                <span className="text-2xl font-bold font-mono tabular-nums text-studio-text-primary">
-                  {currentQuotaUsed.toLocaleString()}
-                  <span className="text-sm font-normal text-studio-text-muted font-sans ml-1">
-                    / {quotaLimit.toLocaleString()} units
-                  </span>
-                </span>
-                <span className="text-xs font-semibold text-studio-accent-amber font-mono">
-                  {quotaPercent}% Used
-                </span>
-              </div>
-
-              <div className="w-full h-2.5 rounded-full bg-studio-surface-2 overflow-hidden border border-studio-border-subtle relative">
-                <div
-                  className="h-full bg-gradient-to-r from-studio-accent-emerald via-studio-accent-amber to-studio-accent-red transition-all duration-500 rounded-full"
-                  style={{ width: `${quotaPercent}%` }}
-                ></div>
-                <div
-                  className="absolute top-0 bottom-0 w-0.5 bg-red-400 z-10 opacity-75"
-                  style={{ left: `${QuotaConstants.CIRCUIT_BREAKER_THRESHOLD_PERCENT}%` }}
-                  title="Circuit Breaker Threshold (85%)"
-                ></div>
-              </div>
-
-              <div className="flex justify-between text-xs text-studio-text-muted">
-                <span>Safe Buffer</span>
-                <span>Circuit Breaker: {circuitBreakerThreshold.toLocaleString()} units (85%)</span>
-              </div>
-            </div>
-          </div>
-
-          {/* LangGraph Multi-Agent Telemetry */}
-          <div className="glass-panel rounded-xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2 text-studio-text-secondary text-xs uppercase tracking-wider font-semibold">
-                <Cpu className="w-4 h-4 text-studio-accent-cyan" />
-                <span>AI Agent Pipeline</span>
-              </div>
-              <span className="w-2 h-2 rounded-full bg-studio-accent-cyan animate-pulse"></span>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between py-1 border-b border-studio-border-subtle">
-                <span className="text-studio-text-secondary">Active Agents:</span>
-                <span className="font-semibold text-studio-text-primary">7 Autonomous Nodes</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-studio-border-subtle">
-                <span className="text-studio-text-secondary">Default LLM Provider:</span>
-                <span className="font-semibold text-studio-text-primary font-mono">
-                  Gemini 2.0 Flash
-                </span>
-              </div>
-              <div className="flex justify-between py-1">
-                <span className="text-studio-text-secondary">Audit Trail:</span>
-                <span className="text-studio-accent-emerald font-semibold">100% Captured</span>
-              </div>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <TelemetryLogPanel
+            className="lg:col-span-2"
+            entries={COMMAND_CENTER_LOGS}
+          />
 
           {/* Infrastructure Health */}
-          <div className="glass-panel rounded-xl p-5 space-y-4">
+          <StudioCard variant="glass" accent="emerald" className="p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2 text-studio-text-secondary text-xs uppercase tracking-wider font-semibold">
                 <Database className="w-4 h-4 text-studio-accent-emerald" />
                 <span>Infrastructure Cluster</span>
               </div>
-              <span className="text-xs font-semibold text-studio-accent-emerald">Operational</span>
+              <StudioBadge tone="emerald">Operational</StudioBadge>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
@@ -191,7 +205,7 @@ export const StudioHomePage: React.FC = () => {
                 </p>
               </div>
             </div>
-          </div>
+          </StudioCard>
         </div>
       </main>
     </div>

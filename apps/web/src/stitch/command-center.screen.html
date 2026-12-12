@@ -1,0 +1,455 @@
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>YouTube Automation Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "surface-variant": "#33353b",
+            "on-tertiary-fixed": "#271900",
+            "surface-container-low": "#191c21",
+            "surface-container-lowest": "#0c0e13",
+            "surface-dim": "#111319",
+            "on-secondary-fixed-variant": "#004f53",
+            "secondary-fixed-dim": "#00dce6",
+            "tertiary-fixed": "#ffdea8",
+            "on-tertiary-container": "#392600",
+            "surface": "#111319",
+            "primary-container": "#ff5451",
+            "on-tertiary": "#412d00",
+            "secondary-fixed": "#6ff6ff",
+            "surface-container-high": "#282a30",
+            "on-background": "#e2e2ea",
+            "primary-fixed": "#ffdad7",
+            "surface-bright": "#37393f",
+            "inverse-surface": "#e2e2ea",
+            "on-primary-container": "#5c0008",
+            "on-secondary": "#00373a",
+            "on-primary": "#68000a",
+            "on-secondary-container": "#006a6f",
+            "inverse-on-surface": "#2e3036",
+            "surface-container-highest": "#33353b",
+            "on-primary-fixed": "#410004",
+            "surface-container": "#1d2025",
+            "primary": "#ffb3ad",
+            "on-primary-fixed-variant": "#930013",
+            "error-container": "#93000a",
+            "surface-tint": "#ffb3ad",
+            "outline": "#ae8784",
+            "tertiary-fixed-dim": "#ffba20",
+            "secondary": "#dcfdff",
+            "outline-variant": "#5e3f3c",
+            "on-error": "#690005",
+            "tertiary": "#ffba20",
+            "tertiary-container": "#bc8700",
+            "on-surface": "#e2e2ea",
+            "secondary-container": "#00f1fd",
+            "on-tertiary-fixed-variant": "#5e4200",
+            "on-error-container": "#ffdad6",
+            "background": "#07090E",
+            "on-secondary-fixed": "#002022",
+            "primary-fixed-dim": "#ffb3ad",
+            "inverse-primary": "#c0001d",
+            "error": "#ffb4ab",
+            "on-surface-variant": "#e8bcb9",
+            "obsidian": "#07090E",
+            "card-surface": "#0D111A",
+            "elevated": "#131824",
+            "crimson": "#FF2A36",
+            "cyan-telemetry": "#00F2FE",
+            "amber-quota": "#FFB800",
+            "emerald-health": "#00E599"
+          },
+          borderRadius: {
+            DEFAULT: "0.125rem",
+            lg: "0.25rem",
+            xl: "0.5rem",
+            full: "0.75rem"
+          },
+          spacing: {
+            margin: "1.5rem",
+            gutter: "1rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2rem"
+          },
+          fontFamily: {
+            "tabular-num": ["JetBrains Mono"],
+            "label-md": ["JetBrains Mono"],
+            "body-md": ["Inter"],
+            "headline-sm": ["JetBrains Mono"],
+            "display-lg": ["JetBrains Mono"],
+            "body-sm": ["Inter"],
+            "headline-lg": ["JetBrains Mono"],
+            "display-lg-mobile": ["JetBrains Mono"],
+            "headline-md": ["JetBrains Mono"],
+            "body-lg": ["Inter"]
+          },
+          fontSize: {
+            "tabular-num": ["13px", { lineHeight: "20px", fontWeight: "500" }],
+            "label-md": ["11px", { lineHeight: "16px", letterSpacing: "0.05em", fontWeight: "500" }],
+            "body-md": ["13px", { lineHeight: "20px", fontWeight: "400" }],
+            "headline-sm": ["14px", { lineHeight: "20px", fontWeight: "600" }],
+            "display-lg": ["40px", { lineHeight: "48px", letterSpacing: "-0.03em", fontWeight: "700" }],
+            "body-sm": ["12px", { lineHeight: "16px", fontWeight: "400" }],
+            "headline-lg": ["24px", { lineHeight: "32px", letterSpacing: "-0.02em", fontWeight: "600" }],
+            "display-lg-mobile": ["28px", { lineHeight: "36px", letterSpacing: "-0.02em", fontWeight: "700" }],
+            "headline-md": ["18px", { lineHeight: "24px", letterSpacing: "-0.01em", fontWeight: "600" }],
+            "body-lg": ["15px", { lineHeight: "24px", fontWeight: "400" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-obsidian text-on-background font-body-md min-h-screen selection:bg-crimson selection:text-white">
+<!-- TopNavBar (Shell) -->
+<header class="bg-surface dark:bg-surface w-full z-50 sticky top-0 border-b border-[rgba(255,255,255,0.12)]">
+<div class="flex justify-between items-center w-full px-margin h-16 max-w-7xl mx-auto">
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded bg-crimson flex items-center justify-center shadow-[0_0_12px_rgba(255,42,54,0.4)]">
+<span class="material-symbols-outlined text-white text-xl">smart_toy</span>
+</div>
+<span class="text-headline-md font-headline-md font-bold text-on-surface dark:text-on-surface tracking-tight">YouTube Automation</span>
+</div>
+<!-- Channel Switcher Pill -->
+<div class="hidden lg:flex items-center gap-2 bg-elevated border border-[rgba(255,255,255,0.12)] px-3 py-1.5 rounded-full cursor-pointer hover:border-cyan-telemetry/50 transition-colors">
+<span class="w-2 h-2 rounded-full bg-emerald-health animate-pulse"></span>
+<span class="font-tabular-num text-tabular-num text-on-surface">@TechMatrix 4.2M Subs</span>
+<span class="material-symbols-outlined text-sm text-on-surface-variant">expand_more</span>
+</div>
+</div>
+<nav class="hidden md:flex items-center space-x-6">
+<a class="text-primary font-headline-sm transition-colors" href="#">Dashboard</a>
+<a class="text-on-surface-variant font-body-md hover:text-primary transition-colors" href="#">Workflows</a>
+<a class="text-on-surface-variant font-body-md hover:text-primary transition-colors" href="#">Telemetry</a>
+<a class="text-on-surface-variant font-body-md hover:text-primary transition-colors" href="#">API Quota</a>
+<a class="text-on-surface-variant font-body-md hover:text-primary transition-colors" href="#">Logs</a>
+</nav>
+<div class="flex items-center gap-3">
+<button class="hidden sm:flex items-center gap-2 bg-crimson hover:bg-crimson/90 text-white font-headline-sm px-4 py-2 rounded shadow-[0_0_15px_rgba(255,42,54,0.3)] transition-all active:scale-[0.98]">
+<span class="material-symbols-outlined text-base">play_arrow</span>
+          Deploy Workflow
+        </button>
+<button class="p-2 rounded bg-elevated border border-[rgba(255,255,255,0.12)] text-on-surface-variant hover:text-cyan-telemetry transition-colors relative">
+<span class="absolute top-1 right-1 w-2 h-2 bg-crimson rounded-full"></span>
+<span class="material-symbols-outlined text-xl">notifications</span>
+</button>
+<button class="p-2 rounded bg-elevated border border-[rgba(255,255,255,0.12)] text-on-surface-variant hover:text-on-surface transition-colors">
+<span class="material-symbols-outlined text-xl">settings</span>
+</button>
+<div class="w-8 h-8 rounded-full bg-elevated border border-[rgba(255,255,255,0.12)] overflow-hidden flex items-center justify-center">
+<img class="w-full h-full object-cover" data-alt="A professional operator avatar portrait in cyberpunk dark-mode aesthetic with cool blue rim lighting against an obsidian background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCB-upUTQYgIRBD_DBA0QPIuRP0_teGQ1jLboZoWLehGxceNmEl0ntN4JFDnLrJoL6gOveEEhPekumm8AAw-FJ9Px7E4qAKeouZn_nzIqZOuFg--RBj_WfumEyEAU48iD3CsYlxGQEQABNKgLY7Po0INVxcd0-kgNYtGu7skoUr5tWaDJXRajvW6dFyw4jHnyc48BtDLZy41VnFpLbrRGayymBn0XpQTHIGNrjnDvtoXhXNoE9aYxuore2QoOQc_oI"/>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="max-w-7xl mx-auto px-margin py-space-xl flex flex-col gap-space-xl">
+<!-- KPI Grid / Hero Stats Banner -->
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<!-- Stat Card 1 -->
+<div class="bg-card-surface border border-[rgba(255,255,255,0.12)] rounded-lg p-space-md flex flex-col justify-between relative overflow-hidden group hover:border-crimson/50 transition-all">
+<div class="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-crimson to-transparent"></div>
+<div class="flex justify-between items-start">
+<span class="text-label-md font-label-md text-on-surface-variant tracking-wider uppercase">Active Workflows</span>
+<span class="material-symbols-outlined text-crimson">bolt</span>
+</div>
+<div class="mt-4 flex items-baseline justify-between">
+<span class="text-headline-lg font-tabular-num text-on-surface">24</span>
+<span class="text-xs text-emerald-health font-tabular-num flex items-center">
+<span class="material-symbols-outlined text-sm">trending_up</span> +3 today
+          </span>
+</div>
+</div>
+<!-- Stat Card 2 -->
+<div class="bg-card-surface border border-[rgba(255,255,255,0.12)] rounded-lg p-space-md flex flex-col justify-between relative overflow-hidden group hover:border-amber-quota/50 transition-all">
+<div class="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-amber-quota to-transparent"></div>
+<div class="flex justify-between items-start">
+<span class="text-label-md font-label-md text-on-surface-variant tracking-wider uppercase">API Quota Consumption</span>
+<span class="material-symbols-outlined text-amber-quota">data_usage</span>
+</div>
+<div class="mt-4 flex items-baseline justify-between">
+<span class="text-headline-lg font-tabular-num text-amber-quota">85.4%</span>
+<span class="text-xs text-amber-quota font-tabular-num flex items-center">
+<span class="material-symbols-outlined text-sm">warning</span> Near limit
+          </span>
+</div>
+</div>
+<!-- Stat Card 3 -->
+<div class="bg-card-surface border border-[rgba(255,255,255,0.12)] rounded-lg p-space-md flex flex-col justify-between relative overflow-hidden group hover:border-cyan-telemetry/50 transition-all">
+<div class="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-cyan-telemetry to-transparent"></div>
+<div class="flex justify-between items-start">
+<span class="text-label-md font-label-md text-on-surface-variant tracking-wider uppercase">AI Inference Latency</span>
+<span class="material-symbols-outlined text-cyan-telemetry">psychology</span>
+</div>
+<div class="mt-4 flex items-baseline justify-between">
+<span class="text-headline-lg font-tabular-num text-cyan-telemetry">118ms</span>
+<span class="text-xs text-emerald-health font-tabular-num flex items-center">
+<span class="material-symbols-outlined text-sm">check_circle</span> Optimal
+          </span>
+</div>
+</div>
+<!-- Stat Card 4 -->
+<div class="bg-card-surface border border-[rgba(255,255,255,0.12)] rounded-lg p-space-md flex flex-col justify-between relative overflow-hidden group hover:border-emerald-health/50 transition-all">
+<div class="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-emerald-health to-transparent"></div>
+<div class="flex justify-between items-start">
+<span class="text-label-md font-label-md text-on-surface-variant tracking-wider uppercase">Videos Published (24h)</span>
+<span class="material-symbols-outlined text-emerald-health">video_library</span>
+</div>
+<div class="mt-4 flex items-baseline justify-between">
+<span class="text-headline-lg font-tabular-num text-on-surface">1,420</span>
+<span class="text-xs text-emerald-health font-tabular-num flex items-center">
+<span class="material-symbols-outlined text-sm">trending_up</span> 99.8% success
+          </span>
+</div>
+</div>
+</section>
+<!-- Quota Budget Progress Meter Widget -->
+<section class="bg-card-surface border border-[rgba(255,255,255,0.12)] rounded-lg p-space-md flex flex-col gap-4 relative">
+<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+<div class="flex items-center gap-3">
+<div class="p-2 rounded bg-amber-quota/10 text-amber-quota">
+<span class="material-symbols-outlined">speed</span>
+</div>
+<div>
+<h2 class="text-headline-sm font-headline-sm text-on-surface">YouTube Data API v3 Quota Budget</h2>
+<p class="text-body-sm text-on-surface-variant">Daily limit: 10,000,000 units. Resets in 4h 12m.</p>
+</div>
+</div>
+<div class="flex items-center gap-2 bg-amber-quota/15 border border-amber-quota/30 px-3 py-1 rounded text-amber-quota text-label-md font-label-md">
+<span class="material-symbols-outlined text-sm">error</span> Circuit Breaker Warning Marker at 85%
+        </div>
+</div>
+<!-- Progress Bar Container -->
+<div class="relative w-full bg-surface-variant h-4 rounded-full overflow-hidden p-0.5">
+<div class="bg-gradient-to-r from-emerald-health via-cyan-telemetry to-amber-quota h-full rounded-full transition-all duration-500" style="width: 85.4%;"></div>
+<!-- Circuit breaker indicator line -->
+<div class="absolute top-0 bottom-0 left-[85%] w-0.5 bg-crimson z-10 shadow-[0_0_8px_rgba(255,42,54,0.8)]" title="Circuit Breaker Mark"></div>
+</div>
+<div class="flex justify-between items-center text-tabular-num text-body-sm text-on-surface-variant">
+<span>0 Units</span>
+<span class="text-amber-quota font-semibold">8,540,000 / 10,000,000 Units (85.4%)</span>
+<span>10M Limit</span>
+</div>
+</section>
+<!-- Main Workspace Split Layout -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<!-- Left Column (2/3 width): Active Automation Workflows Table -->
+<div class="lg:col-span-2 bg-card-surface border border-[rgba(255,255,255,0.12)] rounded-lg flex flex-col overflow-hidden">
+<div class="px-space-md py-4 border-b border-[rgba(255,255,255,0.12)] flex items-center justify-between bg-surface-container-low">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-crimson">view_stream</span>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">Active Automation Workflows</h3>
+</div>
+<div class="flex items-center gap-2">
+<button class="bg-elevated border border-[rgba(255,255,255,0.12)] px-2.5 py-1 rounded text-label-md font-label-md text-on-surface-variant hover:text-on-surface transition-colors">Filter</button>
+<button class="bg-elevated border border-[rgba(255,255,255,0.12)] px-2.5 py-1 rounded text-label-md font-label-md text-on-surface-variant hover:text-on-surface transition-colors">Sort By</button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-[rgba(255,255,255,0.08)] text-on-surface-variant text-label-md font-label-md uppercase bg-surface-container-lowest">
+<th class="py-3 px-4">Workflow ID &amp; Name</th>
+<th class="py-3 px-4">Pipeline Status</th>
+<th class="py-3 px-4">AI Model</th>
+<th class="py-3 px-4">Next Run</th>
+<th class="py-3 px-4 text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[rgba(255,255,255,0.06)] font-body-md text-on-surface">
+<!-- Row 1 -->
+<tr class="hover:bg-surface-container transition-colors group">
+<td class="py-3 px-4">
+<div class="flex flex-col">
+<span class="font-headline-sm text-on-surface">CineVortex Auto-Shorts #4</span>
+<span class="text-xs text-on-surface-variant font-tabular-num">WF_ID: 8829-CVX</span>
+</div>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-tabular-num bg-emerald-health/15 text-emerald-health border border-emerald-health/30">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-health animate-pulse"></span> Healthy
+                  </span>
+</td>
+<td class="py-3 px-4">
+<span class="font-tabular-num text-xs bg-surface-variant px-2 py-1 rounded text-cyan-telemetry">GPT-4o + ElevenLabs</span>
+</td>
+<td class="py-3 px-4 font-tabular-num text-xs text-on-surface-variant">In 42s</td>
+<td class="py-3 px-4 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-cyan-telemetry transition-colors" title="Trigger Manually">
+<span class="material-symbols-outlined text-base">play_arrow</span>
+</button>
+<button class="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors" title="Configure">
+<span class="material-symbols-outlined text-base">tune</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-surface-container transition-colors group">
+<td class="py-3 px-4">
+<div class="flex flex-col">
+<span class="font-headline-sm text-on-surface">DocuPulse AI Translation &amp; TTS</span>
+<span class="text-xs text-on-surface-variant font-tabular-num">WF_ID: 4410-DPC</span>
+</div>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-tabular-num bg-amber-quota/15 text-amber-quota border border-amber-quota/30">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-quota animate-pulse"></span> Rate Limited
+                  </span>
+</td>
+<td class="py-3 px-4">
+<span class="font-tabular-num text-xs bg-surface-variant px-2 py-1 rounded text-cyan-telemetry">Claude 3.5 Sonnet</span>
+</td>
+<td class="py-3 px-4 font-tabular-num text-xs text-on-surface-variant">In 14m</td>
+<td class="py-3 px-4 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-cyan-telemetry transition-colors" title="Trigger Manually">
+<span class="material-symbols-outlined text-base">play_arrow</span>
+</button>
+<button class="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors" title="Configure">
+<span class="material-symbols-outlined text-base">tune</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container transition-colors group">
+<td class="py-3 px-4">
+<div class="flex flex-col">
+<span class="font-headline-sm text-on-surface">MetaClip Multi-Platform Syndication</span>
+<span class="text-xs text-on-surface-variant font-tabular-num">WF_ID: 1092-MCP</span>
+</div>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-tabular-num bg-emerald-health/15 text-emerald-health border border-emerald-health/30">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-health animate-pulse"></span> Healthy
+                  </span>
+</td>
+<td class="py-3 px-4">
+<span class="font-tabular-num text-xs bg-surface-variant px-2 py-1 rounded text-cyan-telemetry">Gemini 1.5 Pro</span>
+</td>
+<td class="py-3 px-4 font-tabular-num text-xs text-on-surface-variant">In 3m</td>
+<td class="py-3 px-4 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-cyan-telemetry transition-colors" title="Trigger Manually">
+<span class="material-symbols-outlined text-base">play_arrow</span>
+</button>
+<button class="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors" title="Configure">
+<span class="material-symbols-outlined text-base">tune</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-surface-container transition-colors group">
+<td class="py-3 px-4">
+<div class="flex flex-col">
+<span class="font-headline-sm text-on-surface">ApexGaming Highlights Automated</span>
+<span class="text-xs text-on-surface-variant font-tabular-num">WF_ID: 7731-APX</span>
+</div>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-tabular-num bg-crimson/15 text-crimson border border-crimson/30">
+<span class="w-1.5 h-1.5 rounded-full bg-crimson"></span> Auth Error
+                  </span>
+</td>
+<td class="py-3 px-4">
+<span class="font-tabular-num text-xs bg-surface-variant px-2 py-1 rounded text-cyan-telemetry">Whisper + GPT-4o</span>
+</td>
+<td class="py-3 px-4 font-tabular-num text-xs text-on-surface-variant">Paused</td>
+<td class="py-3 px-4 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-cyan-telemetry transition-colors" title="Trigger Manually">
+<span class="material-symbols-outlined text-base">play_arrow</span>
+</button>
+<button class="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors" title="Configure">
+<span class="material-symbols-outlined text-base">tune</span>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="px-space-md py-3 border-t border-[rgba(255,255,255,0.12)] bg-surface-container-low flex justify-between items-center text-xs text-on-surface-variant">
+<span>Showing 4 of 24 active pipelines</span>
+<button class="text-cyan-telemetry hover:underline font-tabular-num">View All Workflows →</button>
+</div>
+</div>
+<!-- Right Column (1/3 width): Real-time AI Telemetry stream & Circuit Breaker status panel -->
+<div class="flex flex-col gap-6">
+<!-- Telemetry & Logs Panel -->
+<div class="bg-card-surface border border-[rgba(255,255,255,0.12)] rounded-lg flex flex-col overflow-hidden">
+<div class="px-space-md py-4 border-b border-[rgba(255,255,255,0.12)] flex items-center justify-between bg-surface-container-low">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-cyan-telemetry">terminal</span>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">Live AI Telemetry Stream</h3>
+</div>
+<span class="w-2 h-2 rounded-full bg-cyan-telemetry animate-ping"></span>
+</div>
+<div class="p-4 bg-surface-container-lowest font-tabular-num text-xs text-on-surface space-y-2 h-64 overflow-y-auto">
+<div class="text-on-surface-variant">[14:22:01] <span class="text-cyan-telemetry">INFO:</span> Initializing batch upload for CineVortex #4</div>
+<div class="text-on-surface-variant">[14:22:03] <span class="text-cyan-telemetry">TRANSCRIPT:</span> Chunk token count: 4,120 / Model: gpt-4o</div>
+<div class="text-on-surface-variant">[14:22:05] <span class="text-emerald-health">SUCCESS:</span> Metadata tags generated &amp; SEO score 98/100</div>
+<div class="text-on-surface-variant">[14:22:08] <span class="text-amber-quota">WARN:</span> YouTube API quota cost spike detected (+450 units)</div>
+<div class="text-on-surface-variant">[14:22:12] <span class="text-cyan-telemetry">TTS:</span> ElevenLabs synthesis complete (Audio duration: 58.4s)</div>
+<div class="text-on-surface-variant">[14:22:15] <span class="text-emerald-health">DEPLOY:</span> Video scheduled for public release in 10m</div>
+</div>
+<!-- Quick Action Buttons -->
+<div class="p-4 border-t border-[rgba(255,255,255,0.12)] grid grid-cols-3 gap-2 bg-surface-container-low">
+<button class="bg-elevated border border-[rgba(255,255,255,0.12)] hover:border-cyan-telemetry text-on-surface font-label-md py-2 rounded transition-all flex flex-col items-center justify-center gap-1">
+<span class="material-symbols-outlined text-sm text-cyan-telemetry">sync</span>
+              Force Sync
+            </button>
+<button class="bg-elevated border border-[rgba(255,255,255,0.12)] hover:border-amber-quota text-on-surface font-label-md py-2 rounded transition-all flex flex-col items-center justify-center gap-1">
+<span class="material-symbols-outlined text-sm text-amber-quota">cleaning_bucket</span>
+              Flush Cache
+            </button>
+<button class="bg-elevated border border-[rgba(255,255,255,0.12)] hover:border-crimson text-on-surface font-label-md py-2 rounded transition-all flex flex-col items-center justify-center gap-1">
+<span class="material-symbols-outlined text-sm text-crimson">bolt</span>
+              Trigger Batch
+            </button>
+</div>
+</div>
+<!-- Circuit Breaker Status Panel -->
+<div class="bg-card-surface border border-[rgba(255,255,255,0.12)] rounded-lg p-space-md flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-crimson">shield</span>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">Circuit Breaker Status</h3>
+</div>
+<span class="px-2 py-0.5 rounded bg-emerald-health/15 text-emerald-health font-tabular-num text-xs border border-emerald-health/30">ARMED</span>
+</div>
+<p class="text-body-sm text-on-surface-variant">Automatic safeguard halts non-essential API pipelines when quota consumption exceeds 85.0% threshold to prevent hard lockout.</p>
+<div class="flex items-center justify-between pt-2 border-t border-[rgba(255,255,255,0.08)]">
+<span class="text-label-md font-label-md text-on-surface-variant">FAILSAFE AUTO-RECOVERY</span>
+<span class="text-tabular-num text-xs text-cyan-telemetry font-semibold">ACTIVE (15M COOLDOWN)</span>
+</div>
+</div>
+</div>
+</div>
+</main>
+<footer class="max-w-7xl mx-auto px-margin py-8 border-t border-[rgba(255,255,255,0.12)] mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-on-surface-variant font-tabular-num">
+<div>YT Automation Studio v4.2.0-enterprise • High-Density Telemetry Mesh</div>
+<div class="flex items-center gap-4">
+<a class="hover:text-primary transition-colors" href="#">System Health</a>
+<a class="hover:text-primary transition-colors" href="#">API Docs</a>
+<a class="hover:text-primary transition-colors" href="#">Security</a>
+</div>
+</footer>
+</body></html>

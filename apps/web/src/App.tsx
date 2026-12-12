@@ -19,6 +19,7 @@ import { CompetitorTrackerPage } from './pages/CompetitorTrackerPage';
 import { NotificationsCenterPage } from './pages/NotificationsCenterPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { DesignSystemPage } from './pages/DesignSystemPage';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -40,6 +41,7 @@ export const AppRoutes: React.FC = () => {
       <Route path="/notifications" element={<NotificationsCenterPage />} />
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="/reports" element={<ReportsPage />} />
+      <Route path="/design-system" element={<DesignSystemPage />} />
       <Route path="/channels/onboarding" element={<ChannelOnboardingWizardPage />} />
       <Route path="/automation/runs" element={<AutomationRunsPage />} />
       <Route path="/docs" element={<DocsPage />} />

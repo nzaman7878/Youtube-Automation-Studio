@@ -5,6 +5,9 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "yt-studio-mcp": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -16,13 +19,17 @@
     "build": "tsc",
     "type-check": "tsc --noEmit",
     "lint": "eslint src",
+    "test": "vitest run",
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@yt-studio/shared": "workspace:*"
+    "@yt-studio/shared": "workspace:*",
+    "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@types/node": "^22.13.9",
     "rimraf": "^6.0.1",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.1"
   }
 }

@@ -27,6 +27,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { TopNav } from '../components/layout/TopNav';
+import { StudioStatSkeleton } from '../components/ui';
 import { useChannelStore } from '../stores/channel.store';
 
 export const DEFAULT_DEMO_DASHBOARD_OVERVIEW: DashboardOverview = {
@@ -190,12 +191,14 @@ const PIPELINE_STAGE_LABELS: ReadonlyArray<{
 
 export interface DashboardOverviewPageProps {
   initialOverview?: DashboardOverview;
+  isLoading?: boolean;
   onRefreshOverview?: (channelId?: string) => Promise<DashboardOverview | void>;
   onApproveRun?: (runId: string) => Promise<void> | void;
 }
 
 export const DashboardOverviewPage: React.FC<DashboardOverviewPageProps> = ({
   initialOverview = DEFAULT_DEMO_DASHBOARD_OVERVIEW,
+  isLoading = false,
   onRefreshOverview,
   onApproveRun,
 }) => {
@@ -352,10 +355,13 @@ export const DashboardOverviewPage: React.FC<DashboardOverviewPageProps> = ({
         </div>
 
         {/* Top KPI Cards */}
-        <section
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
-          aria-label="Dashboard KPIs"
-        >
+        {isLoading || isRefreshing ? (
+          <StudioStatSkeleton label="Loading Dashboard KPIs" />
+        ) : (
+          <section
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 motion-enter"
+            aria-label="Dashboard KPIs"
+          >
           <div className="glass-panel rounded-xl p-4 space-y-1.5">
             <div className="flex items-center justify-between text-xs text-studio-text-secondary uppercase tracking-wider">
               <span>Channel Audience</span>
@@ -418,6 +424,7 @@ export const DashboardOverviewPage: React.FC<DashboardOverviewPageProps> = ({
             </p>
           </div>
         </section>
+        )}
 
         {/* Middle Grid: Pipeline Stages + Quota Posture */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">

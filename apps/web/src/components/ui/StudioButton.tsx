@@ -1,4 +1,5 @@
 import React from 'react';
+import { Loader2 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
 export type StudioButtonVariant =
@@ -46,7 +47,7 @@ export function studioButtonClasses(options?: {
   const variant = options?.variant ?? 'primary';
   const size = options?.size ?? 'md';
   return cn(
-    'inline-flex items-center justify-center gap-2 font-semibold tracking-wide transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-studio-accent-cyan/70',
+    'inline-flex items-center justify-center gap-2 font-semibold tracking-wide motion-snappy active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-studio-accent-cyan/70',
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
     options?.className,
@@ -69,12 +70,17 @@ export const StudioButton: React.FC<StudioButtonProps> = ({
     <button
       type={type}
       disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       className={studioButtonClasses({ variant, size, className })}
       {...props}
     >
-      {leftIcon}
+      {isLoading ? (
+        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+      ) : (
+        leftIcon
+      )}
       <span>{children}</span>
-      {rightIcon}
+      {!isLoading && rightIcon}
     </button>
   );
 };

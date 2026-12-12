@@ -2,6 +2,7 @@ import React from 'react';
 import { Terminal } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { StudioCard, StudioCardHeader } from './StudioCard';
+import { StudioSkeleton } from './StudioSkeleton';
 
 export type TelemetrySeverity = 'INFO' | 'SUCCESS' | 'WARN' | 'ERROR';
 
@@ -24,6 +25,7 @@ export interface TelemetryLogPanelProps {
   entries: readonly TelemetryLogEntry[];
   quickActions?: readonly TelemetryQuickAction[];
   isLive?: boolean;
+  isLoading?: boolean;
   className?: string;
 }
 
@@ -39,6 +41,7 @@ export const TelemetryLogPanel: React.FC<TelemetryLogPanelProps> = ({
   entries,
   quickActions,
   isLive = true,
+  isLoading = false,
   className,
 }) => {
   return (
@@ -59,13 +62,20 @@ export const TelemetryLogPanel: React.FC<TelemetryLogPanelProps> = ({
       <div
         role="log"
         aria-label={title}
+        aria-busy={isLoading || undefined}
         className="p-4 bg-studio-base font-mono text-xs space-y-2 max-h-64 overflow-y-auto tabular-nums"
       >
-        {entries.length === 0 ? (
+        {isLoading ? (
+          <div className="space-y-2" role="status" aria-label={`Loading ${title}`}>
+            <StudioSkeleton className="h-3.5 w-11/12" />
+            <StudioSkeleton className="h-3.5 w-4/5" />
+            <StudioSkeleton className="h-3.5 w-3/4" />
+          </div>
+        ) : entries.length === 0 ? (
           <p className="text-studio-text-muted">No telemetry events recorded yet.</p>
         ) : (
           entries.map((entry) => (
-            <div key={entry.id} className="text-studio-text-secondary leading-relaxed">
+            <div key={entry.id} className="text-studio-text-secondary leading-relaxed motion-enter">
               <span className="text-studio-text-muted">[{entry.timestamp}]</span>{' '}
               <span className={cn('font-semibold', SEVERITY_CLASSES[entry.severity])}>
                 {entry.tag ?? entry.severity}:

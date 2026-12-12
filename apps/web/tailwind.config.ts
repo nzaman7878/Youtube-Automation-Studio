@@ -59,8 +59,14 @@ const config: Config = {
         tight: '-0.025em',
         normal: '0',
       },
+      transitionTimingFunction: {
+        'studio-snappy': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'studio-drawer': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      },
       animation: {
         'pulse-subtle': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        'studio-enter': 'studio-fade-slide-up 200ms ease-out both',
+        'studio-shimmer': 'studio-shimmer 1.6s linear infinite',
       },
     },
   },

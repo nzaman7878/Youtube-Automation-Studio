@@ -19,6 +19,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { TopNav } from '../components/layout/TopNav';
+import {
+  StudioCardSkeleton,
+  StudioEmptyState,
+  StudioFeedbackBanner,
+} from '../components/ui';
 import { useChannelStore } from '../stores/channel.store';
 
 export interface NotificationItemView {
@@ -115,6 +120,7 @@ function getSeverityIcon(severity: NotificationSeverity): React.ReactNode {
 export interface NotificationsCenterPageProps {
   initialNotifications?: readonly NotificationItemView[];
   initialPreferences?: NotificationPrefsView;
+  isLoading?: boolean;
   onMarkRead?: (notificationId: string) => Promise<void> | void;
   onMarkAllRead?: () => Promise<void> | void;
   onDismissNotification?: (notificationId: string) => Promise<void> | void;
@@ -135,6 +141,7 @@ export const NotificationsCenterPage: React.FC<NotificationsCenterPageProps> = (
     recipientEmail: 'studio-ops@creatorlab.dev',
     digestFrequency: 'INSTANT',
   },
+  isLoading = false,
   onMarkRead,
   onMarkAllRead,
   onDismissNotification,
@@ -371,21 +378,19 @@ export const NotificationsCenterPage: React.FC<NotificationsCenterPageProps> = (
         </section>
 
         {errorBanner && (
-          <div
-            role="alert"
-            className="p-3.5 rounded-xl bg-studio-accent-red/10 border border-studio-border-accent text-xs text-studio-accent-red font-medium"
-          >
-            {errorBanner}
-          </div>
+          <StudioFeedbackBanner
+            tone="error"
+            message={errorBanner}
+            onDismiss={() => setErrorBanner(null)}
+          />
         )}
 
         {statusMessage && (
-          <div
-            role="status"
-            className="p-3.5 rounded-xl bg-studio-accent-emerald/10 border border-studio-accent-emerald/40 text-xs text-studio-accent-emerald font-medium"
-          >
-            {statusMessage}
-          </div>
+          <StudioFeedbackBanner
+            tone="success"
+            message={statusMessage}
+            onDismiss={() => setStatusMessage(null)}
+          />
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -442,10 +447,21 @@ export const NotificationsCenterPage: React.FC<NotificationsCenterPageProps> = (
               </select>
             </div>
 
-            {visibleNotifications.length === 0 ? (
-              <div className="glass-panel rounded-xl p-10 text-center text-sm text-studio-text-secondary">
-                No notifications match your active filters.
+            {isLoading ? (
+              <div className="space-y-3">
+                <StudioCardSkeleton lines={2} label="Loading Notifications Feed" />
+                <StudioCardSkeleton lines={2} label="Loading Notifications Feed Item" />
               </div>
+            ) : visibleNotifications.length === 0 ? (
+              <StudioEmptyState
+                title="Inbox Caught Up"
+                description="No notifications match your active filters."
+                actionLabel="Show All Notifications"
+                onAction={() => {
+                  setReadFilter('ALL');
+                  setCategoryFilter('ALL');
+                }}
+              />
             ) : (
               <div className="space-y-3">
                 {visibleNotifications.map((item) => (

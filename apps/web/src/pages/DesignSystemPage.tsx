@@ -21,10 +21,13 @@ import {
   StudioCard,
   StudioCardHeader,
   StudioDataTable,
+  StudioEmptyState,
+  StudioFeedbackBanner,
   StudioInput,
   StudioPageHeader,
   StudioSelect,
   StudioStatCard,
+  StudioStatSkeleton,
   TelemetryLogPanel,
   type StudioDataColumn,
   type TelemetryLogEntry,
@@ -96,6 +99,10 @@ export const DesignSystemPage: React.FC = () => {
   const [sampleTone, setSampleTone] = useState('cyan');
   const [quotaUsed, setQuotaUsed] = useState(8540);
   const [logs, setLogs] = useState<TelemetryLogEntry[]>([...INITIAL_LOGS]);
+  const [simulateLoading, setSimulateLoading] = useState(false);
+  const [simulateEmpty, setSimulateEmpty] = useState(false);
+  const [isButtonBusy, setIsButtonBusy] = useState(false);
+  const [toastFeedback, setToastFeedback] = useState<string | null>(null);
 
   const columns: StudioDataColumn<SampleWorkflowRow>[] = [
     {
@@ -234,7 +241,10 @@ export const DesignSystemPage: React.FC = () => {
         </section>
 
         {/* Stat Cards Grid */}
-        <section aria-label="KPI Stat Cards Showcase" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {simulateLoading ? (
+          <StudioStatSkeleton label="Loading Studio KPI Metrics" />
+        ) : (
+          <section aria-label="KPI Stat Cards Showcase" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 motion-enter">
           <StudioStatCard
             label="Active Workflows"
             value={24}
@@ -267,7 +277,8 @@ export const DesignSystemPage: React.FC = () => {
             accent="emerald"
             icon={<ShieldCheck className="w-4 h-4 text-studio-accent-emerald" />}
           />
-        </section>
+          </section>
+        )}
 
         {/* Quota Widget */}
         <QuotaMeterWidget usedUnits={quotaUsed} dailyLimit={10000} />
@@ -283,13 +294,19 @@ export const DesignSystemPage: React.FC = () => {
             <StudioDataTable
               ariaLabel="Sample Stitch Workflow Table"
               columns={columns}
-              rows={SAMPLE_WORKFLOWS}
+              rows={simulateEmpty ? [] : SAMPLE_WORKFLOWS}
+              isLoading={simulateLoading}
+              emptyTitle="No Active Automation Pipelines"
+              emptyMessage="Connect a YouTube channel or deploy a template workflow to start automating uploads."
+              emptyActionLabel="Restore Sample Rows"
+              onEmptyAction={() => setSimulateEmpty(false)}
               getRowKey={(row) => row.id}
             />
           </StudioCard>
 
           <TelemetryLogPanel
             entries={logs}
+            isLoading={simulateLoading}
             quickActions={[
               {
                 label: 'Force Sync',
@@ -349,16 +366,54 @@ export const DesignSystemPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <StudioButton variant="primary" leftIcon={<Play className="w-4 h-4" />}>
+            <StudioButton
+              variant="primary"
+              isLoading={isButtonBusy}
+              leftIcon={<Play className="w-4 h-4" />}
+              onClick={() => setIsButtonBusy((prev) => !prev)}
+            >
               Deploy Workflow
             </StudioButton>
-            <StudioButton variant="cyan" leftIcon={<Sparkles className="w-4 h-4" />}>
-              Run AI Agent
+            <StudioButton
+              variant="cyan"
+              leftIcon={<Sparkles className="w-4 h-4" />}
+              onClick={() => setToastFeedback('AI agent pipeline simulation triggered.')}
+            >
+              Trigger Feedback Toast
             </StudioButton>
-            <StudioButton variant="secondary">Secondary Action</StudioButton>
+            <StudioButton
+              variant="secondary"
+              aria-pressed={simulateLoading}
+              onClick={() => setSimulateLoading((prev) => !prev)}
+            >
+              {simulateLoading ? 'Stop Loading State' : 'Simulate Loading'}
+            </StudioButton>
+            <StudioButton
+              variant="secondary"
+              aria-pressed={simulateEmpty}
+              onClick={() => setSimulateEmpty((prev) => !prev)}
+            >
+              {simulateEmpty ? 'Restore Sample Data' : 'Simulate Empty State'}
+            </StudioButton>
             <StudioButton variant="ghost">Ghost Action</StudioButton>
             <StudioButton variant="danger">Circuit Emergency Stop</StudioButton>
           </div>
+
+          {toastFeedback && (
+            <StudioFeedbackBanner
+              tone="info"
+              ariaLabel="Design system toast feedback"
+              message={toastFeedback}
+              onDismiss={() => setToastFeedback(null)}
+            />
+          )}
+
+          <StudioEmptyState
+            title="Empty Pipeline Template Preview"
+            description="Reusable empty-state panel with snappy hover action and reduced-motion compliance."
+            actionLabel="Show Toast Feedback"
+            onAction={() => setToastFeedback('Empty state CTA invoked cleanly.')}
+          />
         </StudioCard>
       </main>
     </div>

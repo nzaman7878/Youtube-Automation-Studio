@@ -13,6 +13,7 @@ export type StudioAccentColor =
 export interface StudioCardProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: StudioCardVariant;
   accent?: StudioAccentColor;
+  interactive?: boolean;
 }
 
 const CARD_VARIANT_CLASSES: Readonly<Record<StudioCardVariant, string>> = {
@@ -33,6 +34,7 @@ const ACCENT_STRIPE_CLASSES: Readonly<Record<StudioAccentColor, string>> = {
 export const StudioCard: React.FC<StudioCardProps> = ({
   variant = 'obsidian',
   accent = 'none',
+  interactive = false,
   className,
   children,
   ...props
@@ -40,8 +42,9 @@ export const StudioCard: React.FC<StudioCardProps> = ({
   return (
     <div
       className={cn(
-        'relative overflow-hidden transition-colors',
+        'relative overflow-hidden motion-snappy',
         CARD_VARIANT_CLASSES[variant],
+        interactive && 'motion-card-interactive',
         className,
       )}
       {...props}

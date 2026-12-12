@@ -109,6 +109,80 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* ==========================================================================
+ * Studio Obsidian Motion & Micro-Interactions (DESIGN.md Section 5)
+ * ========================================================================== */
+@keyframes studio-fade-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes studio-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.motion-enter {
+  animation: studio-fade-slide-up 200ms ease-out both;
+}
+
+.motion-snappy {
+  transition-property: color, background-color, border-color, opacity, box-shadow, transform;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-duration: 150ms;
+}
+
+.motion-card-interactive {
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms ease-out;
+}
+
+.motion-card-interactive:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-highlight);
+  box-shadow: var(--shadow-elevation-2);
+}
+
+.studio-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-2) 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    var(--bg-surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: studio-shimmer 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-enter,
+  .studio-shimmer,
+  .animate-pulse,
+  .animate-spin,
+  .animate-ping {
+    animation: none !important;
+  }
+
+  .motion-snappy,
+  .motion-card-interactive,
+  .motion-card-interactive:hover {
+    transition-duration: 0.01ms !important;
+    transform: none !important;
+  }
+}
+
 /* Custom Obsidian Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

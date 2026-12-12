@@ -10,7 +10,6 @@ import {
 } from '@yt-studio/shared';
 import {
   BarChart3,
-  CheckCircle2,
   Download,
   FileDown,
   FileSpreadsheet,
@@ -19,6 +18,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { TopNav } from '../components/layout/TopNav';
+import {
+  StudioEmptyState,
+  StudioFeedbackBanner,
+  StudioTableSkeleton,
+} from '../components/ui';
 import { useChannelStore } from '../stores/channel.store';
 import { DEFAULT_ANALYTICS_VIDEOS } from './ChannelAnalyticsPage';
 
@@ -53,6 +57,7 @@ export interface ReportExportPayload {
 
 export interface ReportsPageProps {
   initialHistory?: readonly ReportHistoryEntry[];
+  isLoading?: boolean;
   onExportReport?: (payload: ReportExportPayload) => Promise<void> | void;
   onDeleteReport?: (reportId: string) => Promise<void> | void;
 }
@@ -203,6 +208,7 @@ export function triggerBrowserBlobDownload(
 
 export const ReportsPage: React.FC<ReportsPageProps> = ({
   initialHistory,
+  isLoading = false,
   onExportReport,
   onDeleteReport,
 }) => {
@@ -488,14 +494,12 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
         </div>
 
         {statusMessage && (
-          <div
-            role="status"
-            aria-label="Export status"
-            className="glass-panel rounded-xl p-4 border border-studio-accent-emerald/40 bg-studio-accent-emerald/5 text-sm flex items-center space-x-2.5 text-studio-accent-emerald"
-          >
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{statusMessage}</span>
-          </div>
+          <StudioFeedbackBanner
+            tone="success"
+            ariaLabel="Export status"
+            message={statusMessage}
+            onDismiss={() => setStatusMessage(null)}
+          />
         )}
 
         {/* Report Builder */}
@@ -735,86 +739,99 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-studio-border-subtle text-xs font-mono uppercase text-studio-text-muted">
-                  <th className="py-2 pr-4">Report</th>
-                  <th className="py-2 pr-4">Type</th>
-                  <th className="py-2 pr-4">Format</th>
-                  <th className="py-2 pr-4">Scope</th>
-                  <th className="py-2 pr-4 text-right">Rows</th>
-                  <th className="py-2 pr-4 text-right">Size</th>
-                  <th className="py-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-studio-border-subtle">
-                {filteredHistory.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="py-6 text-center text-xs text-studio-text-muted"
-                    >
-                      No exported reports match your filters.
-                    </td>
+          {isLoading ? (
+            <StudioTableSkeleton
+              columns={7}
+              rows={3}
+              label="Loading Export History"
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-studio-border-subtle text-xs font-mono uppercase text-studio-text-muted">
+                    <th className="py-2 pr-4">Report</th>
+                    <th className="py-2 pr-4">Type</th>
+                    <th className="py-2 pr-4">Format</th>
+                    <th className="py-2 pr-4">Scope</th>
+                    <th className="py-2 pr-4 text-right">Rows</th>
+                    <th className="py-2 pr-4 text-right">Size</th>
+                    <th className="py-2 text-right">Actions</th>
                   </tr>
-                ) : (
-                  filteredHistory.map((item) => (
-                    <tr key={item.id} className="hover:bg-studio-surface-2/40">
-                      <td className="py-3 pr-4">
-                        <p className="font-medium text-studio-text-primary">{item.title}</p>
-                        <p className="text-[11px] font-mono text-studio-text-muted">
-                          {item.filename}
-                        </p>
-                      </td>
-                      <td className="py-3 pr-4 text-xs text-studio-text-secondary">
-                        {REPORT_TYPE_LABELS[item.reportType]}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-semibold ${
-                            item.format === 'PDF'
-                              ? 'bg-studio-accent-red/15 text-studio-accent-red'
-                              : 'bg-studio-accent-emerald/15 text-studio-accent-emerald'
-                          }`}
-                        >
-                          {item.format}
-                        </span>
-                      </td>
-                      <td className="py-3 pr-4 text-xs text-studio-text-secondary">
-                        {item.channelLabel} ({item.window})
-                      </td>
-                      <td className="py-3 pr-4 text-right font-mono text-xs">
-                        {item.rowCount}
-                      </td>
-                      <td className="py-3 pr-4 text-right font-mono text-xs">
-                        {item.byteSize} B
-                      </td>
-                      <td className="py-3 text-right space-x-2">
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadExisting(item)}
-                          aria-label={`Download ${item.filename}`}
-                          className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-studio-surface-2 border border-studio-border-medium text-xs hover:text-studio-accent-cyan"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>Download</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteEntry(item.id)}
-                          aria-label={`Delete ${item.filename}`}
-                          className="inline-flex items-center p-1.5 rounded bg-studio-surface-2 border border-studio-border-medium text-studio-text-secondary hover:text-studio-accent-red"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                </thead>
+                <tbody className="divide-y divide-studio-border-subtle">
+                  {filteredHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="p-4">
+                        <StudioEmptyState
+                          title="No Exported Reports"
+                          description="No exported reports match your filters. Adjust filters or generate a new export above."
+                          actionLabel="Reset History Filters"
+                          onAction={() => {
+                            setHistoryTypeFilter('ALL');
+                            setHistoryFormatFilter('ALL');
+                          }}
+                        />
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    filteredHistory.map((item) => (
+                      <tr key={item.id} className="hover:bg-studio-surface-2/40 motion-snappy">
+                        <td className="py-3 pr-4">
+                          <p className="font-medium text-studio-text-primary">{item.title}</p>
+                          <p className="text-[11px] font-mono text-studio-text-muted">
+                            {item.filename}
+                          </p>
+                        </td>
+                        <td className="py-3 pr-4 text-xs text-studio-text-secondary">
+                          {REPORT_TYPE_LABELS[item.reportType]}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-semibold ${
+                              item.format === 'PDF'
+                                ? 'bg-studio-accent-red/15 text-studio-accent-red'
+                                : 'bg-studio-accent-emerald/15 text-studio-accent-emerald'
+                            }`}
+                          >
+                            {item.format}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-4 text-xs text-studio-text-secondary">
+                          {item.channelLabel} ({item.window})
+                        </td>
+                        <td className="py-3 pr-4 text-right font-mono text-xs">
+                          {item.rowCount}
+                        </td>
+                        <td className="py-3 pr-4 text-right font-mono text-xs">
+                          {item.byteSize} B
+                        </td>
+                        <td className="py-3 text-right space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadExisting(item)}
+                            aria-label={`Download ${item.filename}`}
+                            className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-studio-surface-2 border border-studio-border-medium text-xs hover:text-studio-accent-cyan motion-snappy"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Download</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteEntry(item.id)}
+                            aria-label={`Delete ${item.filename}`}
+                            className="inline-flex items-center p-1.5 rounded bg-studio-surface-2 border border-studio-border-medium text-studio-text-secondary hover:text-studio-accent-red motion-snappy"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       </main>
     </div>

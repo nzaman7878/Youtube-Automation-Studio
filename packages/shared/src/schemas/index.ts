@@ -18,3 +18,4 @@ export * from './asset.schema.js';
 export * from './competitor.schema.js';
 export * from './notification.schema.js';
 export * from './settings.schema.js';
+export * from './report.schema.js';

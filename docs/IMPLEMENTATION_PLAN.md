@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 89 / 110 (80.9%)
-- **Current Active Phase:** Phase 89 (Complete) — Settings, API keys, preferences (ready for Phase 90)
+- **Completed:** 90 / 110 (81.8%)
+- **Current Active Phase:** Phase 90 (Complete) — Reports export (PDF/CSV) (ready for Phase 91)
 
 ---
 
@@ -120,7 +120,7 @@
 - [x] ✅ **Phase 87:** Competitor tracking
 - [x] ✅ **Phase 88:** Notifications (in-app + email)
 - [x] ✅ **Phase 89:** Settings, API keys, preferences
-- [ ] ⬜ **Phase 90:** Reports export (PDF/CSV)
+- [x] ✅ **Phase 90:** Reports export (PDF/CSV)
 
 ### I. Design Polish (91–94)
 - [ ] ⬜ **Phase 91:** Import Stitch screens → component library

@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  buildPdfReportBytes,
+  formatCsvTable,
   MetricTrend,
   type AnalyticsWindow,
   type ChannelAnalyticsTopVideo,
@@ -10,6 +12,9 @@ import {
   BarChart3,
   Clock,
   Eye,
+  FileDown,
+  FileSpreadsheet,
+  FileText,
   Flame,
   Sparkles,
   TrendingDown,
@@ -18,6 +23,7 @@ import {
 } from 'lucide-react';
 import { TopNav } from '../components/layout/TopNav';
 import { useChannelStore } from '../stores/channel.store';
+import { triggerBrowserBlobDownload } from './ReportsPage';
 
 export interface ChannelAnalyticsVideoSeed extends ChannelAnalyticsTopVideo {
   channelTitle?: string;
@@ -89,6 +95,7 @@ export const ChannelAnalyticsPage: React.FC<ChannelAnalyticsPageProps> = ({
   const [sortBy, setSortBy] = useState<'views' | 'watchTime' | 'engagement'>('views');
   const [aiDiagnosis, setAiDiagnosis] = useState<string | null>(null);
   const [isDiagnosing, setIsDiagnosing] = useState(false);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   const scopedChannels = useMemo(() => {
     if (!selectedChannelId || selectedChannelId === 'ALL') return channels;
@@ -182,6 +189,51 @@ export const ChannelAnalyticsPage: React.FC<ChannelAnalyticsPageProps> = ({
     onWindowChange?.(nextWindow);
   };
 
+  const handleQuickExport = (format: 'CSV' | 'PDF') => {
+    const scale = WINDOW_SCALES[window].factor;
+    const headers = [
+      'Video Title',
+      'Channel',
+      'Views',
+      'Watch Time (hrs)',
+      'Engagement (%)',
+    ];
+    const rows = scopedVideos.map((v) => [
+      v.title,
+      v.channelTitle ?? v.channelId,
+      Math.round(v.views * scale),
+      Number((v.estimatedWatchTimeHours * scale).toFixed(1)),
+      v.engagementRatePercent,
+    ]);
+    const filename = `yt-studio-channel-analytics-${window.toLowerCase()}.${format.toLowerCase()}`;
+
+    if (format === 'CSV') {
+      const csvBytes = new TextEncoder().encode(formatCsvTable(headers, rows));
+      triggerBrowserBlobDownload(csvBytes, filename, 'text/csv; charset=utf-8');
+    } else {
+      const pdfBytes = buildPdfReportBytes({
+        title: `Channel Analytics Overview (${window})`,
+        subtitle: `Scope: ${selectedChannelId === 'ALL' ? 'All Connected Channels' : selectedChannelId}`,
+        generatedAt: new Date().toISOString(),
+        kpis: [
+          { label: `Views (${window})`, value: kpis.totalViews.toLocaleString('en-US') },
+          {
+            label: 'Watch Time (hrs)',
+            value: kpis.totalWatchTimeHours.toLocaleString('en-US'),
+          },
+          {
+            label: 'Engagement Rate',
+            value: `${kpis.avgEngagementRatePercent.toFixed(2)}%`,
+          },
+        ],
+        headers,
+        rows,
+      });
+      triggerBrowserBlobDownload(pdfBytes, filename, 'application/pdf');
+    }
+    setExportNotice(`Generated ${format} export "${filename}" (${rows.length} rows).`);
+  };
+
   const handleDiagnose = async () => {
     setIsDiagnosing(true);
     try {
@@ -240,6 +292,32 @@ export const ChannelAnalyticsPage: React.FC<ChannelAnalyticsPageProps> = ({
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => handleQuickExport('CSV')}
+              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-surface-1 border border-studio-border-subtle hover:border-studio-border-medium text-xs font-medium text-studio-text-secondary hover:text-studio-text-primary transition-colors"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-studio-accent-emerald" />
+              <span>Export CSV</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleQuickExport('PDF')}
+              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-surface-1 border border-studio-border-subtle hover:border-studio-border-medium text-xs font-medium text-studio-text-secondary hover:text-studio-text-primary transition-colors"
+            >
+              <FileText className="w-3.5 h-3.5 text-studio-accent-red" />
+              <span>Export PDF</span>
+            </button>
+
+            <Link
+              to="/reports"
+              className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-surface-1 border border-studio-border-subtle hover:border-studio-border-medium text-xs font-medium text-studio-text-secondary hover:text-studio-text-primary transition-colors"
+            >
+              <FileDown className="w-3.5 h-3.5 text-studio-accent-cyan" />
+              <span>Reports Center</span>
+            </Link>
 
             <button
               type="button"
@@ -315,6 +393,16 @@ export const ChannelAnalyticsPage: React.FC<ChannelAnalyticsPageProps> = ({
             </p>
           </div>
         </section>
+
+        {exportNotice && (
+          <div
+            role="status"
+            aria-label="Analytics Export Status"
+            className="glass-panel rounded-xl p-3 border border-studio-accent-emerald/40 bg-studio-accent-emerald/5 text-xs text-studio-accent-emerald"
+          >
+            {exportNotice}
+          </div>
+        )}
 
         {aiDiagnosis && (
           <div

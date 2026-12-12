@@ -8,6 +8,7 @@ import {
   CalendarDays,
   Columns3,
   FileEdit,
+  FileDown,
   FlaskConical,
   FolderOpen,
   LayoutDashboard,
@@ -56,6 +57,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isCompetitorsActive = location.pathname.startsWith('/competitors');
   const isNotificationsActive = location.pathname.startsWith('/notifications');
   const isSettingsActive = location.pathname.startsWith('/settings');
+  const isReportsActive = location.pathname.startsWith('/reports');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -106,7 +108,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 !isABTestsActive &&
                 !isCompetitorsActive &&
                 !isNotificationsActive &&
-                !isSettingsActive
+                !isSettingsActive &&
+                !isReportsActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -278,6 +281,19 @@ export const TopNav: React.FC<TopNavProps> = ({
               </kbd>
             </button>
           )}
+
+          <Link
+            to="/reports"
+            aria-label="Reports & Exports"
+            title="Reports & Exports"
+            className={`p-2 rounded-lg border transition-colors ${
+              isReportsActive
+                ? 'bg-studio-accent-cyan/15 border-studio-accent-cyan/50 text-studio-accent-cyan'
+                : 'bg-studio-surface-1 border-studio-border-subtle hover:border-studio-border-medium text-studio-text-secondary hover:text-studio-text-primary'
+            }`}
+          >
+            <FileDown className="w-4 h-4" />
+          </Link>
 
           <Link
             to="/notifications"

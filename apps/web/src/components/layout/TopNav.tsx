@@ -18,6 +18,7 @@ import {
   Play,
   Radar,
   Search,
+  Settings,
   Sun,
   UploadCloud,
   X,
@@ -54,6 +55,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isABTestsActive = location.pathname.startsWith('/ab-tests');
   const isCompetitorsActive = location.pathname.startsWith('/competitors');
   const isNotificationsActive = location.pathname.startsWith('/notifications');
+  const isSettingsActive = location.pathname.startsWith('/settings');
   const isAutomationActive = location.pathname.startsWith('/automation');
 
   return (
@@ -103,7 +105,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 !isAnalyticsActive &&
                 !isABTestsActive &&
                 !isCompetitorsActive &&
-                !isNotificationsActive
+                !isNotificationsActive &&
+                !isSettingsActive
                   ? 'bg-studio-surface-2 text-studio-text-primary border border-studio-border-subtle'
                   : 'text-studio-text-secondary hover:text-studio-text-primary'
               }`}
@@ -287,6 +290,19 @@ export const TopNav: React.FC<TopNavProps> = ({
             }`}
           >
             <Bell className="w-4 h-4" />
+          </Link>
+
+          <Link
+            to="/settings"
+            aria-label="Workspace Settings"
+            title="Workspace Settings"
+            className={`p-2 rounded-lg border transition-colors ${
+              isSettingsActive
+                ? 'bg-studio-accent-cyan/15 border-studio-accent-cyan/50 text-studio-accent-cyan'
+                : 'bg-studio-surface-1 border-studio-border-subtle hover:border-studio-border-medium text-studio-text-secondary hover:text-studio-text-primary'
+            }`}
+          >
+            <Settings className="w-4 h-4" />
           </Link>
 
           <button

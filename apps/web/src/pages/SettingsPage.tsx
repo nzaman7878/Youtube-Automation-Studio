@@ -333,7 +333,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     <div className="min-h-screen bg-studio-bg-primary text-studio-text-primary">
       <TopNav />
 
-      <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main id="main-content" tabIndex={-1} className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div className="space-y-1">
           <div className="inline-flex items-center space-x-2 text-xs font-mono uppercase tracking-wider text-studio-accent-cyan">
             <Settings className="w-4 h-4" />

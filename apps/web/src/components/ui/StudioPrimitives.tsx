@@ -46,15 +46,21 @@ export interface StudioInputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   hint?: string;
+  error?: string;
 }
 
 export const StudioInput: React.FC<StudioInputProps> = ({
   label,
   hint,
+  error,
   id,
   className,
   ...props
 }) => {
+  const hintId = id && hint ? `${id}-hint` : undefined;
+  const errorId = id && error ? `${id}-error` : undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
+
   return (
     <div className="space-y-1.5">
       {label && (
@@ -67,13 +73,25 @@ export const StudioInput: React.FC<StudioInputProps> = ({
       )}
       <input
         id={id}
+        aria-invalid={error ? true : props['aria-invalid']}
+        aria-describedby={describedBy}
         className={cn(
-          'w-full px-3 py-2 rounded-lg bg-studio-surface-2 border border-studio-border-medium text-sm text-studio-text-primary placeholder:text-studio-text-muted focus:outline-none focus:border-studio-accent-cyan focus:ring-1 focus:ring-studio-accent-cyan/40 transition-colors',
+          'w-full min-h-[40px] px-3 py-2 rounded-lg bg-studio-surface-2 border border-studio-border-medium text-sm text-studio-text-primary placeholder:text-studio-text-muted focus:border-studio-accent-cyan focus:ring-1 focus:ring-studio-accent-cyan/40 transition-colors',
+          error && 'border-studio-border-accent',
           className,
         )}
         {...props}
       />
-      {hint && <p className="text-[11px] text-studio-text-muted">{hint}</p>}
+      {error && (
+        <p id={errorId} role="alert" className="text-[11px] text-studio-accent-red">
+          {error}
+        </p>
+      )}
+      {hint && (
+        <p id={hintId} className="text-[11px] text-studio-text-muted">
+          {hint}
+        </p>
+      )}
     </div>
   );
 };
@@ -103,7 +121,7 @@ export const StudioSelect: React.FC<StudioSelectProps> = ({
       <select
         id={id}
         className={cn(
-          'w-full px-3 py-2 rounded-lg bg-studio-surface-2 border border-studio-border-medium text-sm text-studio-text-primary focus:outline-none focus:border-studio-accent-cyan focus:ring-1 focus:ring-studio-accent-cyan/40 transition-colors',
+          'w-full min-h-[40px] px-3 py-2 rounded-lg bg-studio-surface-2 border border-studio-border-medium text-sm text-studio-text-primary focus:border-studio-accent-cyan focus:ring-1 focus:ring-studio-accent-cyan/40 transition-colors',
           className,
         )}
         {...props}

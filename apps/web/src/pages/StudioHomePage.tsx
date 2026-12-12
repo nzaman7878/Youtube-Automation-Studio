@@ -58,7 +58,7 @@ export const StudioHomePage: React.FC = () => {
     <div className="min-h-screen bg-studio-base text-studio-text-primary antialiased selection:bg-studio-accent-red selection:text-white">
       <TopNav />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main id="main-content" tabIndex={-1} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Hero Banner */}
         <StudioCard variant="elevated" className="p-6 sm:p-8">
           <div className="absolute -right-24 -top-24 w-96 h-96 bg-studio-accent-red/10 rounded-full blur-3xl pointer-events-none" />

@@ -169,7 +169,7 @@ export const DesignSystemPage: React.FC = () => {
     <div className="min-h-screen bg-studio-base text-studio-text-primary">
       <TopNav />
 
-      <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main id="main-content" tabIndex={-1} className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <StudioPageHeader
           eyebrow="Stitch Design Import & Component Kit"
           eyebrowIcon={<Palette className="w-4 h-4" />}

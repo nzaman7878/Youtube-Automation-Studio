@@ -66,7 +66,7 @@ export const DocsLayout: React.FC<DocsLayoutProps> = ({
         </aside>
 
         {/* Center Main Reading Canvas */}
-        <main className="flex-1 min-w-0 py-8 lg:px-10 xl:px-12">
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 py-8 lg:px-10 xl:px-12">
           <div className="max-w-4xl mx-auto">
             {breadcrumbs && <div className="mb-6">{breadcrumbs}</div>}
 

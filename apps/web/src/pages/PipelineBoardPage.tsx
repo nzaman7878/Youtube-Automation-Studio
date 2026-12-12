@@ -437,7 +437,7 @@ export const PipelineBoardPage: React.FC<PipelineBoardPageProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full px-4 py-2 rounded-lg bg-studio-accent-emerald text-slate-950 text-sm font-semibold hover:opacity-90 disabled:opacity-60"
+                className="w-full px-4 py-2 rounded-lg bg-studio-accent-emerald text-studio-base text-sm font-semibold hover:opacity-90 disabled:opacity-60"
               >
                 {isSubmitting ? 'Adding...' : 'Add Card'}
               </button>

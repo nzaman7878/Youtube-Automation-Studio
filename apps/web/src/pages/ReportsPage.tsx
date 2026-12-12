@@ -466,7 +466,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-studio-bg-primary text-studio-text-primary">
+    <div className="min-h-screen bg-studio-base text-studio-text-primary">
       <TopNav />
 
       <main id="main-content" tabIndex={-1} className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -622,7 +622,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
               type="button"
               disabled={isExporting}
               onClick={() => void handleGenerateExport()}
-              className="inline-flex items-center justify-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-cyan text-studio-bg-primary text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center justify-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-cyan text-studio-base text-xs font-semibold hover:opacity-90 disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
               <span>{isExporting ? 'Generating...' : `Export ${format}`}</span>

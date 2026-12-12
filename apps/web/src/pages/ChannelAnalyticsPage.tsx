@@ -252,7 +252,7 @@ export const ChannelAnalyticsPage: React.FC<ChannelAnalyticsPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-studio-bg-primary text-studio-text-primary">
+    <div className="min-h-screen bg-studio-base text-studio-text-primary">
       <TopNav />
 
       <main id="main-content" tabIndex={-1} className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -323,7 +323,7 @@ export const ChannelAnalyticsPage: React.FC<ChannelAnalyticsPageProps> = ({
               type="button"
               disabled={isDiagnosing}
               onClick={() => void handleDiagnose()}
-              className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-cyan text-studio-bg-primary text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-cyan text-studio-base text-xs font-semibold hover:opacity-90 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" />
               <span>{isDiagnosing ? 'Analyzing...' : 'AI Channel Diagnosis'}</span>

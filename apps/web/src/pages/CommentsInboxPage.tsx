@@ -314,7 +314,7 @@ export const CommentsInboxPage: React.FC<CommentsInboxPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-studio-bg-primary text-studio-text-primary">
+    <div className="min-h-screen bg-studio-base text-studio-text-primary">
       <TopNav />
 
       <main id="main-content" tabIndex={-1} className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -623,7 +623,7 @@ export const CommentsInboxPage: React.FC<CommentsInboxPageProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleSaveOrPublishReply(true)}
-                      className="flex-1 inline-flex items-center justify-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-accent-cyan text-studio-bg-primary text-xs font-semibold hover:opacity-90"
+                      className="flex-1 inline-flex items-center justify-center space-x-1.5 px-3 py-2 rounded-lg bg-studio-accent-cyan text-studio-base text-xs font-semibold hover:opacity-90"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>Publish Reply</span>

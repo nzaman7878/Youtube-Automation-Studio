@@ -351,7 +351,7 @@ export const IdeaInboxPage: React.FC<IdeaInboxPageProps> = ({
           <button
             type="submit"
             disabled={isGenerating}
-            className="inline-flex items-center justify-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-cyan text-slate-950 text-sm font-semibold hover:opacity-90 disabled:opacity-60"
+            className="inline-flex items-center justify-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-cyan text-studio-base text-sm font-semibold hover:opacity-90 disabled:opacity-60"
           >
             <Sparkles className="w-4 h-4" />
             <span>{isGenerating ? 'Generating...' : 'Generate Scored Ideas'}</span>
@@ -419,7 +419,7 @@ export const IdeaInboxPage: React.FC<IdeaInboxPageProps> = ({
             <div className="md:col-span-1">
               <button
                 type="submit"
-                className="w-full px-3 py-2 rounded-lg bg-studio-accent-emerald text-slate-950 text-xs font-semibold hover:opacity-90"
+                className="w-full px-3 py-2 rounded-lg bg-studio-accent-emerald text-studio-base text-xs font-semibold hover:opacity-90"
               >
                 Save
               </button>
@@ -650,7 +650,7 @@ export const IdeaInboxPage: React.FC<IdeaInboxPageProps> = ({
                       type="button"
                       onClick={() => void handlePromote(activeIdea)}
                       disabled={isPromoting || Boolean(activeIdea.promoted)}
-                      className="flex-1 inline-flex items-center justify-center space-x-1.5 px-4 py-2 rounded-lg bg-studio-accent-emerald text-slate-950 text-xs font-semibold hover:opacity-90 disabled:opacity-60"
+                      className="flex-1 inline-flex items-center justify-center space-x-1.5 px-4 py-2 rounded-lg bg-studio-accent-emerald text-studio-base text-xs font-semibold hover:opacity-90 disabled:opacity-60"
                     >
                       <ArrowUpRight className="w-4 h-4" />
                       <span>

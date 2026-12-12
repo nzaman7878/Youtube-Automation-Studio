@@ -391,7 +391,7 @@ export const ABTestingPage: React.FC<ABTestingPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-studio-bg-primary text-studio-text-primary">
+    <div className="min-h-screen bg-studio-base text-studio-text-primary">
       <TopNav />
 
       <main id="main-content" tabIndex={-1} className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -595,7 +595,7 @@ export const ABTestingPage: React.FC<ABTestingPageProps> = ({
               <button
                 type="submit"
                 disabled={isBusy}
-                className="px-4 py-2 rounded-lg bg-studio-accent-cyan text-studio-bg-primary text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-studio-accent-cyan text-studio-base text-sm font-semibold hover:opacity-90 disabled:opacity-50"
               >
                 Save Experiment
               </button>
@@ -694,7 +694,7 @@ export const ABTestingPage: React.FC<ABTestingPageProps> = ({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleStart(test)}
-                        className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-studio-accent-emerald text-studio-bg-primary text-xs font-semibold"
+                        className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-studio-accent-emerald text-studio-base text-xs font-semibold"
                       >
                         <Play className="w-3.5 h-3.5" />
                         <span>Start Experiment</span>

@@ -65,8 +65,8 @@ YT Automation Studio is built for creators, media power-users, and multi-channel
 | Token Name | CSS Variable | Hex / RGBA Value | WCAG Contrast |
 | :--- | :--- | :--- | :--- |
 | `text-primary` | `--text-primary` | `#F8FAFC` (Slate 50) | 16.5:1 on base (AAA) |
-| `text-secondary` | `--text-secondary` | `#94A3B8` (Slate 400) | 7.8:1 on base (AAA) |
-| `text-muted` | `--text-muted` | `#64748B` (Slate 500) | 4.6:1 on base (AA) |
+| `text-secondary` | `--text-secondary` | `#CBD5E1` (Slate 300) | 11.7:1 on surface-2 (AAA) |
+| `text-muted` | `--text-muted` | `#8E9EB3` (Slate Muted AA) | 6.2:1 on surface-2 (AA+) |
 | `text-accent` | `--text-accent` | `#FF4552` | Highlights and alerts |
 
 ---
@@ -125,7 +125,8 @@ All micro-interactions use purposeful physical timing functions:
 
 1. **Text Contrast:**
    - `#F8FAFC` on `#07090E`: Contrast ratio **16.5:1** (Exceeds 7:1 AAA requirement).
-   - `#94A3B8` on `#0D111A`: Contrast ratio **7.8:1** (Exceeds 4.5:1 AA requirement).
+   - `#CBD5E1` on `#131824`: Contrast ratio **11.7:1** (Exceeds 7:1 AAA requirement).
+   - `#8E9EB3` on `#131824`: Contrast ratio **6.2:1** (Exceeds 4.5:1 AA requirement).
 2. **Interactive States:**
    - Active buttons and focus rings maintain visible outline with `--accent-primary-glow` and minimum 3:1 contrast against adjacent dark surfaces.
 3. **Motion Safety:**

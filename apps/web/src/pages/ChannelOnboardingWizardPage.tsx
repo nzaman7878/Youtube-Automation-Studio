@@ -380,7 +380,7 @@ export const ChannelOnboardingWizardPage: React.FC<
                   type="button"
                   onClick={() => void handleStep2Save()}
                   disabled={isWorking}
-                  className="inline-flex items-center space-x-2 px-5 py-2 rounded-lg bg-studio-accent-cyan text-slate-950 text-sm font-semibold hover:opacity-90 disabled:opacity-60"
+                  className="inline-flex items-center space-x-2 px-5 py-2 rounded-lg bg-studio-accent-cyan text-studio-base text-sm font-semibold hover:opacity-90 disabled:opacity-60"
                 >
                   <span>{isWorking ? 'Saving Preferences...' : 'Save & Continue'}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -441,7 +441,7 @@ export const ChannelOnboardingWizardPage: React.FC<
                   type="button"
                   onClick={() => void handleStep3Sync()}
                   disabled={isWorking}
-                  className="inline-flex items-center space-x-2 px-5 py-2 rounded-lg bg-studio-accent-emerald text-slate-950 text-sm font-semibold hover:opacity-90 disabled:opacity-60"
+                  className="inline-flex items-center space-x-2 px-5 py-2 rounded-lg bg-studio-accent-emerald text-studio-base text-sm font-semibold hover:opacity-90 disabled:opacity-60"
                 >
                   <RefreshCw className={`w-4 h-4 ${isWorking ? 'animate-spin' : ''}`} />
                   <span>{isWorking ? 'Syncing Channel...' : 'Run Initial Channel Sync'}</span>

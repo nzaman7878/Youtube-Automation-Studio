@@ -351,7 +351,7 @@ export const ScriptEditorPage: React.FC<ScriptEditorPageProps> = ({
               type="button"
               onClick={() => void handleSave()}
               disabled={isSaving || !activeDraft}
-              className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-emerald text-slate-950 text-sm font-semibold hover:opacity-90 disabled:opacity-60"
+              className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-emerald text-studio-base text-sm font-semibold hover:opacity-90 disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
               <span>{isSaving ? 'Saving...' : 'Save Script Draft'}</span>
@@ -402,7 +402,7 @@ export const ScriptEditorPage: React.FC<ScriptEditorPageProps> = ({
                 <button
                   type="submit"
                   disabled={isGenerating}
-                  className="inline-flex items-center justify-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-cyan text-slate-950 text-xs font-semibold hover:opacity-90 disabled:opacity-60"
+                  className="inline-flex items-center justify-center space-x-2 px-4 py-2 rounded-lg bg-studio-accent-cyan text-studio-base text-xs font-semibold hover:opacity-90 disabled:opacity-60"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>{isGenerating ? 'Generating...' : 'Generate AI Script'}</span>

@@ -24,6 +24,7 @@ export interface IApiKeyRepository {
     keyId: string,
   ): Promise<IApiKeyDocument | null>;
   findActiveByHash(keyHash: string): Promise<IApiKeyDocument | null>;
+  touchLastUsed?(keyId: string): Promise<void>;
 }
 
 export class ApiKeyRepository
@@ -74,6 +75,12 @@ export class ApiKeyRepository
     return this.model
       .findOne({ keyHash, isDeleted: false, revokedAt: { $exists: false } })
       .select('+keyHash')
+      .exec();
+  }
+
+  public async touchLastUsed(keyId: string): Promise<void> {
+    await this.model
+      .updateOne({ _id: keyId }, { $set: { lastUsedAt: new Date() } })
       .exec();
   }
 }

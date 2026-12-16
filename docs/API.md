@@ -101,3 +101,29 @@ Returns process uptime, RSS/heap memory metrics, live MongoDB connection state, 
 | `/api/v1/jobs` | Queue Observability | BullMQ job status, retry, dead-letter queue replay, SSE progress stream |
 | `/api/v1/workflows` | n8n Automation | Webhook receiver, workflow CRUD proxy, run history logs |
 | `/api/v1/public` | Public API | Scoped API-key authenticated endpoints for external automation |
+
+---
+
+## 3. Public REST API (`/api/v1/public`) & API Keys
+
+### 3.1 Authentication Headers
+Create workspace API keys (`ytk_live_*`) in **Workspace Settings** (`/settings` or `POST /api/v1/settings/api-keys`). Present keys using either header:
+- `Authorization: Bearer ytk_live_...`
+- `x-api-key: ytk_live_...`
+
+Optionally pass `x-workspace-id` to assert tenant binding (requests with a mismatched workspace ID fail with `403 FORBIDDEN`).
+
+### 3.2 Scoped Permissions & RBAC
+Each API key carries explicit `WorkspaceKeyScope` grants (`videos:read`, `videos:write`, `analytics:read`, `comments:moderate`, `webhooks:trigger`, `mcp:read`) AND inherits the effective workspace RBAC role of its creator (`VIEWER`, `EDITOR`, `ADMIN`, `OWNER`).
+
+| Endpoint | Method | Auth / Scope | Description |
+| :--- | :--- | :--- | :--- |
+| `/api/v1/public/openapi.json` | `GET` | Public | Machine-readable OpenAPI 3.0.3 JSON specification |
+| `/api/v1/public/docs` | `GET` | Public | HTML or JSON (`Accept: application/json`) reference catalog |
+| `/api/v1/public/me` | `GET` | Valid API key | Inspect workspace ID, RBAC role, key prefix, and scopes |
+| `/api/v1/public/channels` | `GET` | `videos:read` or `analytics:read` | List connected channels (OAuth tokens omitted) |
+| `/api/v1/public/videos` | `GET` | `videos:read` | Paginated workspace videos filtered by status/channel/search |
+| `/api/v1/public/videos/:videoId/metadata` | `PATCH` | `videos:write` + `EDITOR` | Patch title (`<=100`), description (`<=5000`), tags (`<=500`) |
+| `/api/v1/public/videos/:videoId/schedule` | `POST` | `videos:write` + `EDITOR` | Schedule staged video publication timestamp |
+| `/api/v1/public/analytics/channel` | `GET` | `analytics:read` | Workspace/channel analytics KPIs across `7D`/`28D`/`90D` |
+| `/api/v1/mcp/auth/verify` | `POST` | Valid API key | Verify key context for `@yt-studio/mcp-server` sessions |

@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 96 / 110 (87.3%)
-- **Current Active Phase:** Phase 96 (Complete) — MCP tools (list videos, draft script, schedule, analytics) (ready for Phase 97)
+- **Completed:** 97 / 110 (88.2%)
+- **Current Active Phase:** Phase 97 (Complete) — Public REST API + API keys + docs (ready for Phase 98)
 
 ---
 
@@ -131,7 +131,7 @@
 ### J. MCP & Extensibility (95–98)
 - [x] ✅ **Phase 95:** MCP server skeleton + auth
 - [x] ✅ **Phase 96:** MCP tools (list videos, draft script, schedule, analytics)
-- [ ] ⬜ **Phase 97:** Public REST API + API keys + docs
+- [x] ✅ **Phase 97:** Public REST API + API keys + docs
 - [ ] ⬜ **Phase 98:** `MCP.md` and `API.md` complete
 
 ### K. Quality (99–104)

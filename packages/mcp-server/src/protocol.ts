@@ -98,7 +98,7 @@ export interface MCPToolDefinition<TInput = Record<string, unknown>> {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
-  zodSchema: z.ZodType<TInput>;
+  zodSchema: z.ZodType<TInput, z.ZodTypeDef, unknown>;
   requiredScopes: readonly WorkspaceKeyScope[];
   minimumRole?: UserRole;
   handler: (

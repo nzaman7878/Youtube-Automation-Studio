@@ -49,5 +49,8 @@ jobs:
       - name: Run automated test suite
         run: pnpm run test
 
+      - name: Enforce unit test coverage thresholds
+        run: pnpm run test:coverage
+
       - name: Build all packages and applications
         run: pnpm run build

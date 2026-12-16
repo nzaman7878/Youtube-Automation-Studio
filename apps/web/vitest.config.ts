@@ -9,5 +9,23 @@ export default defineConfig({
     testTimeout: 15000,
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'src/**/*.test.{ts,tsx}',
+        'src/test/**',
+        'src/main.tsx',
+        'src/vite-env.d.ts',
+        'src/**/index.ts',
+      ],
+      thresholds: {
+        lines: 85,
+        statements: 85,
+        functions: 82,
+        branches: 74,
+      },
+    },
   },
 });

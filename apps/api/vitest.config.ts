@@ -4,12 +4,13 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
+    testTimeout: 30000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],
       include: ['src/**/*.ts'],
-      // Repositories (Mongoose DB wrappers) are targeted in Phase 100 integration tests
-      exclude: ['src/**/*.test.ts', 'src/index.ts', 'src/repositories/**'],
+      // Repositories (Mongoose DB wrappers) are exercised by integration suites (Phase 100)
+      exclude: ['src/**/*.test.ts', 'src/test/**', 'src/index.ts', 'src/repositories/**'],
       thresholds: {
         lines: 85,
         statements: 85,

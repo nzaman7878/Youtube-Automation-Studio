@@ -1,7 +1,7 @@
 # Debugging, Queue Observability & Failure Playbooks
 
-**Document Version:** 1.1.0  
-**Related Documents:** [API.md](API.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [AUTH_SECURITY.md](AUTH_SECURITY.md) · [DATABASE.md](DATABASE.md) · [INTEGRATIONS.md](INTEGRATIONS.md) · [SETUP.md](SETUP.md) · [TESTING.md](TESTING.md)
+**Document Version:** 1.2.0  
+**Related Documents:** [API.md](API.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [AUTH_SECURITY.md](AUTH_SECURITY.md) · [DATABASE.md](DATABASE.md) · [INTEGRATIONS.md](INTEGRATIONS.md) · [MCP.md](MCP.md) · [SETUP.md](SETUP.md) · [TESTING.md](TESTING.md)
 
 ---
 
@@ -111,6 +111,22 @@ Every endpoint below requires `Authorization: Bearer <token>`, valid `x-workspac
   - Verify valid IANA timezone names (e.g., `America/New_York`, `UTC`) and 5-field cron syntax; DST spring-forward/fall-back transitions evaluate local wall-clock parts via `Intl.DateTimeFormat`.
   - Confirm `cron:{workspaceId}:{scheduleId}:{window}` idempotency keys and Redis distributed locks are functioning across worker replicas.
   - Trigger an immediate catch-up execution safely with `POST /api/v1/jobs/schedules/:scheduleId/trigger`.
+
+### 4.9 MCP Server & n8n Integration Failures
+- **Symptom:** External AI agents fail to discover `@yt-studio/mcp-server` tools, or n8n webhook triggers fail signature validation.
+- **Resolution:**
+  - Verify `MCP_AUTH_TOKEN` and stdio/HTTP transport configuration in your client against [MCP.md](MCP.md), and inspect JSON-RPC error payloads returned by `packages/mcp-server`.
+  - For n8n webhooks, verify `X-N8N-Signature` HMAC-SHA256 verification and confirm dangerous built-in nodes remain disabled via `NODES_EXCLUDE` in `docker-compose.yml` (see [INTEGRATIONS.md](INTEGRATIONS.md) and [AUTH_SECURITY.md](AUTH_SECURITY.md)).
+
+### 4.10 Test, Coverage, `MongoMemoryServer` & Playwright E2E Troubleshooting
+- **Symptom (`NODE_ENV` assertion errors in Vitest):** Config or logger tests fail when run without `NODE_ENV=test`.
+  - **Resolution:** Prefix commands with `$env:NODE_ENV='test';` in PowerShell (or `NODE_ENV=test` on POSIX shells) before `pnpm run test` / `pnpm run test:coverage`.
+- **Symptom (`MongoMemoryServer` download or startup timeout):** `integration-db-repositories.test.ts` or `integration-api-flows.test.ts` times out on first run.
+  - **Resolution:** Ensure outbound HTTPS access is available on the first run to cache the MongoDB binary, or pre-populate `MONGOMS_DOWNLOAD_DIR` in CI environments.
+- **Symptom (Stale doc-integrity results after editing `docs/*.md`):** Turbo returns `FULL TURBO` cache hit for `@yt-studio/web:test`.
+  - **Resolution:** Run `$env:NODE_ENV='test'; pnpm --filter @yt-studio/web test` directly so `docs-integrity.test.tsx` and `docs-features.test.tsx` re-execute against updated Markdown files (see [TESTING.md](TESTING.md)).
+- **Symptom (Playwright browser missing or port conflict on `:3000` / `:4000`):** `pnpm run test:e2e` fails to launch Chromium or bind webServer ports.
+  - **Resolution:** Run `pnpm --filter @yt-studio/web exec playwright install chromium` and stop any conflicting local dev servers before executing `pnpm run test:e2e`.
 
 ---
 

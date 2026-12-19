@@ -1,0 +1,198 @@
+name: yt-automation-studio-prod
+
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: yt-studio-mongo-prod
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo_prod_data:/data/db
+      - ./infra/docker/mongo-init.sh:/docker-entrypoint-initdb.d/mongo-init.sh:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - yt-prod-network
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: yt-studio-redis-prod
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    volumes:
+      - ./infra/docker/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis_prod_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - yt-prod-network
+
+  n8n:
+    image: n8nio/n8n:${N8N_IMAGE_TAG:-1.80.3}
+    container_name: yt-studio-n8n-prod
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - NODE_ENV=production
+      - N8N_HOST=${N8N_HOST}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=${N8N_WEBHOOK_URL}
+      - N8N_ENCRYPTION_KEY_FILE=/run/secrets/n8n_encryption_key
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
+      - N8N_PUBLIC_API_SWAGGERUI_DISABLED=true
+      - N8N_SECURE_COOKIE=true
+      - NODES_EXCLUDE=["n8n-nodes-base.executeCommand","n8n-nodes-base.readWriteFile","n8n-nodes-base.localFileTrigger"]
+      - N8N_CUSTOM_EXTENSIONS=/home/node/.n8n/custom/n8n-nodes-yt-studio
+    secrets:
+      - n8n_encryption_key
+    volumes:
+      - n8n_prod_data:/home/node/.n8n
+      - ./packages/n8n-nodes/dist:/home/node/.n8n/custom/n8n-nodes-yt-studio/dist:ro
+      - ./packages/n8n-nodes/package.json:/home/node/.n8n/custom/n8n-nodes-yt-studio/package.json:ro
+    networks:
+      - yt-prod-network
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    container_name: yt-studio-api-prod
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+      - CORS_ORIGIN=${CORS_ORIGIN}
+      - MONGODB_URI=${MONGODB_URI}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD_FILE=/run/secrets/redis_password
+      - JWT_ACCESS_SECRET_FILE=/run/secrets/jwt_access_secret
+      - JWT_REFRESH_SECRET_FILE=/run/secrets/jwt_refresh_secret
+      - TOKEN_ENCRYPTION_KEY_HEX_FILE=/run/secrets/token_encryption_key_hex
+      - N8N_ENCRYPTION_KEY_FILE=/run/secrets/n8n_encryption_key
+      - N8N_WEBHOOK_SECRET_FILE=/run/secrets/n8n_webhook_secret
+      - N8N_API_KEY_FILE=/run/secrets/n8n_api_key
+      - GOOGLE_CLIENT_SECRET_FILE=/run/secrets/google_client_secret
+      - GEMINI_API_KEY_FILE=/run/secrets/gemini_api_key
+    secrets:
+      - redis_password
+      - jwt_access_secret
+      - jwt_refresh_secret
+      - token_encryption_key_hex
+      - n8n_encryption_key
+      - n8n_webhook_secret
+      - n8n_api_key
+      - google_client_secret
+      - gemini_api_key
+    networks:
+      - yt-prod-network
+
+  worker:
+    build:
+      context: .
+      dockerfile: infra/docker/worker.Dockerfile
+    container_name: yt-studio-worker-prod
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URI=${MONGODB_URI}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD_FILE=/run/secrets/redis_password
+      - JWT_ACCESS_SECRET_FILE=/run/secrets/jwt_access_secret
+      - JWT_REFRESH_SECRET_FILE=/run/secrets/jwt_refresh_secret
+      - TOKEN_ENCRYPTION_KEY_HEX_FILE=/run/secrets/token_encryption_key_hex
+      - N8N_ENCRYPTION_KEY_FILE=/run/secrets/n8n_encryption_key
+      - N8N_WEBHOOK_SECRET_FILE=/run/secrets/n8n_webhook_secret
+      - N8N_API_KEY_FILE=/run/secrets/n8n_api_key
+      - GOOGLE_CLIENT_SECRET_FILE=/run/secrets/google_client_secret
+      - GEMINI_API_KEY_FILE=/run/secrets/gemini_api_key
+    secrets:
+      - redis_password
+      - jwt_access_secret
+      - jwt_refresh_secret
+      - token_encryption_key_hex
+      - n8n_encryption_key
+      - n8n_webhook_secret
+      - n8n_api_key
+      - google_client_secret
+      - gemini_api_key
+    networks:
+      - yt-prod-network
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+    container_name: yt-studio-web-prod
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.yt-studio.example.com}
+    networks:
+      - yt-prod-network
+
+secrets:
+  redis_password:
+    file: ./infra/secrets/redis_password.txt
+  jwt_access_secret:
+    file: ./infra/secrets/jwt_access_secret.txt
+  jwt_refresh_secret:
+    file: ./infra/secrets/jwt_refresh_secret.txt
+  token_encryption_key_hex:
+    file: ./infra/secrets/token_encryption_key_hex.txt
+  n8n_encryption_key:
+    file: ./infra/secrets/n8n_encryption_key.txt
+  n8n_webhook_secret:
+    file: ./infra/secrets/n8n_webhook_secret.txt
+  n8n_api_key:
+    file: ./infra/secrets/n8n_api_key.txt
+  google_client_secret:
+    file: ./infra/secrets/google_client_secret.txt
+  gemini_api_key:
+    file: ./infra/secrets/gemini_api_key.txt
+
+volumes:
+  mongo_prod_data:
+  redis_prod_data:
+  n8n_prod_data:
+
+networks:
+  yt-prod-network:
+    driver: bridge

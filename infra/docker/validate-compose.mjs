@@ -118,4 +118,69 @@ if (!parsed.networks || !parsed.networks['yt-network']) {
 }
 console.log("✓ Network 'yt-network' is defined");
 
+// Verify Production Compose & Dockerfiles
+const prodComposePath = path.resolve('docker-compose.prod.yml');
+if (!fs.existsSync(prodComposePath)) {
+  console.error(`FAIL: docker-compose.prod.yml not found at ${prodComposePath}`);
+  process.exit(1);
+}
+
+let prodParsed;
+try {
+  prodParsed = YAML.parse(fs.readFileSync(prodComposePath, 'utf8'));
+  console.log('✓ docker-compose.prod.yml is valid YAML');
+} catch (err) {
+  console.error('FAIL: Failed to parse docker-compose.prod.yml as YAML:', err);
+  process.exit(1);
+}
+
+const prodServices = prodParsed.services || {};
+for (const service of ['mongo', 'redis', 'n8n', 'api', 'worker', 'web']) {
+  if (!prodServices[service]) {
+    console.error(`FAIL: Production service '${service}' is missing from docker-compose.prod.yml`);
+    process.exit(1);
+  }
+  const secOpt = prodServices[service].security_opt || [];
+  if (!Array.isArray(secOpt) || !secOpt.includes('no-new-privileges:true')) {
+    console.error(`FAIL: Production service '${service}' must enable no-new-privileges:true`);
+    process.exit(1);
+  }
+}
+console.log('✓ Production services defined with no-new-privileges:true');
+
+const prodSecrets = prodParsed.secrets || {};
+for (const secretName of [
+  'redis_password',
+  'jwt_access_secret',
+  'jwt_refresh_secret',
+  'token_encryption_key_hex',
+  'n8n_encryption_key',
+  'n8n_webhook_secret',
+  'n8n_api_key',
+]) {
+  if (!prodSecrets[secretName]) {
+    console.error(`FAIL: Production secret '${secretName}' is missing from docker-compose.prod.yml`);
+    process.exit(1);
+  }
+}
+console.log('✓ Production Docker secrets declarations verified');
+
+for (const dockerfile of [
+  'infra/docker/api.Dockerfile',
+  'infra/docker/worker.Dockerfile',
+  'infra/docker/web.Dockerfile',
+]) {
+  const dfPath = path.resolve(dockerfile);
+  if (!fs.existsSync(dfPath)) {
+    console.error(`FAIL: Production Dockerfile missing: ${dockerfile}`);
+    process.exit(1);
+  }
+  const dfContent = fs.readFileSync(dfPath, 'utf8');
+  if (!dfContent.includes('USER ytstudio')) {
+    console.error(`FAIL: Production Dockerfile ${dockerfile} must drop privileges to USER ytstudio`);
+    process.exit(1);
+  }
+}
+console.log('✓ Multi-stage non-root production Dockerfiles verified');
+
 console.log('\nAll Docker Compose infrastructure validations passed successfully!');

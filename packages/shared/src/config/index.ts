@@ -1,6 +1,8 @@
 import { EnvSchema, type AppConfig } from './env.schema.js';
+import { findProductionSecretIssues, resolveSecretFiles } from './secrets.js';
 export * from './env.schema.js';
 export * from './queues.js';
+export * from './secrets.js';
 import { ZodError } from 'zod';
 
 export class ConfigValidationError extends Error {
@@ -42,8 +44,30 @@ export function validateConfig(rawEnv: Record<string, string | undefined>): AppC
 }
 
 /**
- * Loads and validates configuration from process.env.
+ * Validates that a parsed configuration contains no development default secrets
+ * or wildcard CORS origins when NODE_ENV === 'production'.
+ */
+export function assertProductionSecrets(config: AppConfig): AppConfig {
+  const issues = findProductionSecretIssues(config);
+  if (Object.keys(issues).length > 0) {
+    throw new ConfigValidationError(issues);
+  }
+  return config;
+}
+
+/**
+ * Loads and validates configuration from process.env, resolving Docker/K8s
+ * `*_FILE` secret mounts before schema validation.
  */
 export function loadConfig(): AppConfig {
-  return validateConfig(process.env);
+  const { env, missingSecretFiles } = resolveSecretFiles(process.env);
+  if (missingSecretFiles.length > 0) {
+    const issues: Record<string, string[]> = {};
+    for (const item of missingSecretFiles) {
+      issues[item.envKey] = [`Secret file not readable at path: ${item.filePath}`];
+    }
+    throw new ConfigValidationError(issues);
+  }
+
+  return validateConfig(env);
 }

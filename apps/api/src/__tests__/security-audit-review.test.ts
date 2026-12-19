@@ -32,7 +32,8 @@ describe('Phase 103: Automated Security Review & Hardening Verification', () => 
     expect(cryptoSvc.decrypt(enc1)).toBe('ya29.sensitive-oauth-token');
 
     // Flipping tag byte must throw authentication error
-    const tampered = { ...enc1, tag: `${enc1.tag.slice(0, -2)}00` };
+    const flippedByte = enc1.tag.endsWith('00') ? 'ff' : '00';
+    const tampered = { ...enc1, tag: `${enc1.tag.slice(0, -2)}${flippedByte}` };
     expect(() => cryptoSvc.decrypt(tampered)).toThrow();
   });
 

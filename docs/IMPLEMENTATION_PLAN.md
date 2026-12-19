@@ -9,8 +9,8 @@
 
 ## Progress Overview
 - **Total Phases:** 110
-- **Completed:** 100 / 110 (90.9%)
-- **Current Active Phase:** Phase 100 (Complete) — Integration tests (API + DB) (ready for Phase 101)
+- **Completed:** 101 / 110 (91.8%)
+- **Current Active Phase:** Phase 101 (Complete) — E2E (Playwright) for critical flows (ready for Phase 102)
 
 ---
 
@@ -137,7 +137,7 @@
 ### K. Quality (99–104)
 - [x] ✅ **Phase 99:** Unit test coverage targets
 - [x] ✅ **Phase 100:** Integration tests (API + DB)
-- [ ] ⬜ **Phase 101:** E2E (Playwright) for critical flows
+- [x] ✅ **Phase 101:** E2E (Playwright) for critical flows
 - [ ] ⬜ **Phase 102:** Load and quota stress tests
 - [ ] ⬜ **Phase 103:** Security review + dependency audit
 - [ ] ⬜ **Phase 104:** `TESTING.md` + `DEBUGGING.md` complete

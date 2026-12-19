@@ -17,6 +17,7 @@
     "test:docs": "pnpm --filter @yt-studio/web test",
     "test:compose": "node infra/docker/validate-compose.mjs",
     "test:ci": "node infra/ci/validate-ci.mjs",
+    "audit:security": "pnpm audit --audit-level=critical",
     "clean": "turbo run clean",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",

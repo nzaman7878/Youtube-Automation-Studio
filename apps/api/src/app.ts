@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import { config } from './config.js';
 import { requestIdMiddleware } from './middlewares/request-id.middleware.js';
 import { loggingMiddleware } from './middlewares/logging.middleware.js';
+import { httpMetricsMiddleware } from './telemetry/http-metrics.js';
 import { createGlobalApiRateLimiter } from './middlewares/rate-limit.middleware.js';
 import { youTubeClientService } from './services/youtube-client.service.js';
 import { quotaTrackerService } from './services/quota-tracker.service.js';
@@ -69,9 +70,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(cookieParser());
 
-  // Tracing & Logging
+  // Tracing, Logging & Telemetry
   app.use(requestIdMiddleware);
   app.use(loggingMiddleware);
+  app.use(httpMetricsMiddleware);
 
   // Health root alias
   app.use('/health', (_req, res) => {

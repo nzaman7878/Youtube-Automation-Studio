@@ -2,6 +2,7 @@ import { type Request, type Response } from 'express';
 import { sendSuccess } from '../utils/response.js';
 import { config } from '../config.js';
 import { database, DatabaseState } from '../database/connection.js';
+import { httpMetricsCollector } from '../telemetry/http-metrics.js';
 import { QuotaConstants } from '@yt-studio/shared';
 
 export interface HealthCheckData {
@@ -53,4 +54,39 @@ export function getHealthStatus(_req: Request, res: Response): Response {
   };
 
   return sendSuccess(res, healthData);
+}
+
+export function getLivenessProbe(_req: Request, res: Response): Response {
+  return sendSuccess(res, {
+    status: 'alive',
+    uptimeSeconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+}
+
+export function getReadinessProbe(_req: Request, res: Response): Response {
+  const dbState = database.getState();
+  const isReady = dbState === DatabaseState.CONNECTED;
+
+  if (!isReady) {
+    return res.status(503).json({
+      success: false,
+      error: {
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Database connection is not ready',
+        details: { database: dbState },
+      },
+    });
+  }
+
+  return sendSuccess(res, {
+    status: 'ready',
+    database: dbState,
+    timestamp: new Date().toISOString(),
+  });
+}
+
+export function getPrometheusMetrics(_req: Request, res: Response): Response {
+  res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+  return res.status(200).send(httpMetricsCollector.renderPrometheusText());
 }

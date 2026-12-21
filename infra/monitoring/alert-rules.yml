@@ -1,0 +1,38 @@
+groups:
+  - name: yt-studio-production-alerts
+    rules:
+      - alert: MongoDisconnected
+        expr: yt_studio_db_connected == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MongoDB connection lost on API service"
+          description: "yt_studio_db_connected has been 0 for over 1 minute."
+
+      - alert: ApiHigh5xxErrorRate
+        expr: sum(rate(yt_studio_http_requests_total{status_class="5xx"}[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Elevated HTTP 5xx error rate detected"
+          description: "API 5xx rate exceeded 0.05 req/s over 5 minutes."
+
+      - alert: ApiHighMemoryUsage
+        expr: yt_studio_process_memory_rss_bytes > 1073741824
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API RSS memory exceeds 1 GiB"
+          description: "Inspect Node.js heap growth and active SSE connections."
+
+      - alert: DeadLetterQueueSurge
+        expr: sum(yt_studio_dlq_entries{status="PENDING_REVIEW"}) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pending Dead Letter Queue entries exceeded threshold"
+          description: "Review /api/v1/jobs/dlq for failing worker tasks."
